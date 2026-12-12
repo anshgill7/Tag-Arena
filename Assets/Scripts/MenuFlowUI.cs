@@ -508,8 +508,8 @@ namespace TagGame
             BuildStartScreen();
             BuildMainMenuScreen();
             BuildPlaySelectScreen();
-            BuildSettingsPlaceholderScreen();
-            BuildHowToPlayPlaceholderScreen();
+            BuildSettingsScreen();
+            BuildHowToPlayScreen();
             BuildOfflineMapScreen();
             BuildOfflineDifficultyScreen();
             BuildOfflineRoleScreen();
@@ -800,16 +800,6 @@ namespace TagGame
             if (settingsSensitivityValueText != null) settingsSensitivityValueText.text = $"{val:F2}";
         }
 
-        private void CycleQualityLevel()
-        {
-            PlayClickSfx();
-            int count = QualitySettings.names.Length;
-            if (count <= 0) return;
-            int next = (QualitySettings.GetQualityLevel() + 1) % count;
-            QualitySettings.SetQualityLevel(next, true);
-            RefreshSettingsUI();
-        }
-
         private void CycleResolution()
         {
             PlayClickSfx();
@@ -833,10 +823,10 @@ namespace TagGame
             RefreshSettingsUI();
         }
 
-        private void BuildSettingsPlaceholderScreen()
+        private void BuildSettingsScreen()
         {
             UITheme theme = UITheme.Current;
-            settingsPanel = CreateFullScreenContainer("SettingsPlaceholderPanel", rootPanel.transform, theme.backdrop);
+            settingsPanel = CreateFullScreenContainer("SettingsPanel", rootPanel.transform, theme.backdrop);
 
             GameObject card = CreateCard("SettingsCard", settingsPanel.transform,
                 new Vector2(0.5f, 0.5f), new Vector2(1020f, 790f),
@@ -1145,10 +1135,10 @@ namespace TagGame
             }
         }
 
-        private void BuildHowToPlayPlaceholderScreen()
+        private void BuildHowToPlayScreen()
         {
             UITheme theme = UITheme.Current;
-            howToPlayPanel = CreateFullScreenContainer("HowToPlayPlaceholderPanel", rootPanel.transform, theme.backdrop);
+            howToPlayPanel = CreateFullScreenContainer("HowToPlayPanel", rootPanel.transform, theme.backdrop);
 
             GameObject card = CreateCard("HowToPlayCard", howToPlayPanel.transform,
                 new Vector2(0.5f, 0.5f), new Vector2(920f, 640f),
@@ -2059,9 +2049,12 @@ namespace TagGame
             fDesc.raycastTarget = false;
             freezeBtn.onClick.AddListener(() => { PlayClickSfx(); SelectOnlineMode(GameMode.FreezeTag); });
 
-            Button backBtn = CreateButton("OnlineModeBackBtn", card.transform, "← BACK", 20,
-                new Vector2(0.5f, 0.105f), new Vector2(220f, 52f), new Color(0.18f, 0.22f, 0.30f));
+            Button backBtn = CreateButtonWithIcon("OnlineModeBackBtn", card.transform, "BACK", 19, UIIconId.Back,
+                new Vector2(0.5f, 0.105f), new Vector2(220f, 52f), UITheme.Current.surfaceRaised);
             backBtn.onClick.AddListener(GoBack);
+
+            MenuScreenAnimator anim = onlineModePanel.AddComponent<MenuScreenAnimator>();
+            anim.Configure(card.GetComponent<RectTransform>(), tagBtn.gameObject);
         }
 
         private void BuildOnlineHostOrJoinScreen()
@@ -2098,9 +2091,12 @@ namespace TagGame
             jDesc.raycastTarget = false;
             joinBtn.onClick.AddListener(() => { PlayClickSfx(); ShowScreen(MenuScreen.OnlineJoinRoom, pushHistory: true); });
 
-            Button backBtn = CreateButton("HostOrJoinBackBtn", card.transform, "← BACK", 20,
-                new Vector2(0.5f, 0.11f), new Vector2(220f, 52f), new Color(0.18f, 0.22f, 0.30f));
+            Button backBtn = CreateButtonWithIcon("HostOrJoinBackBtn", card.transform, "BACK", 19, UIIconId.Back,
+                new Vector2(0.5f, 0.11f), new Vector2(220f, 52f), UITheme.Current.surfaceRaised);
             backBtn.onClick.AddListener(GoBack);
+
+            MenuScreenAnimator anim = onlineHostOrJoinPanel.AddComponent<MenuScreenAnimator>();
+            anim.Configure(card.GetComponent<RectTransform>(), hostBtn.gameObject);
         }
 
         private void BuildOnlineHostSetupScreen()
@@ -2221,6 +2217,9 @@ namespace TagGame
                 new Vector2(0.50f, 0.08f), new Vector2(240f, 46f), UITheme.Current.surfaceRaised);
 #endif
             backBtn.onClick.AddListener(GoBack);
+
+            MenuScreenAnimator anim = onlineHostSetupPanel.AddComponent<MenuScreenAnimator>();
+            anim.Configure(card.GetComponent<RectTransform>(), hostCreateRoomBtn.gameObject);
         }
 
         private void BuildOnlineJoinScreen()
