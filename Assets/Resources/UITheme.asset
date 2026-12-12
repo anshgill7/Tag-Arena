@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5fe17d53cd5872443942f397f6d14ddc, type: 3}
+  m_Name: UITheme
+  m_EditorClassIdentifier: Assembly-CSharp::TagGame.UI.UITheme
+  primary: {r: 0.133, g: 0.898, b: 1, a: 1}
+  primaryDark: {r: 0.055, g: 0.431, b: 0.529, a: 1}
+  runner: {r: 0.165, g: 0.722, b: 1, a: 1}
+  chaser: {r: 1, g: 0.302, b: 0.239, a: 1}
+  freezeAccent: {r: 0.545, g: 0.42, b: 1, a: 1}
+  success: {r: 0.133, g: 0.82, b: 0.478, a: 1}
+  warning: {r: 1, g: 0.722, b: 0.188, a: 1}
+  danger: {r: 0.941, g: 0.243, b: 0.306, a: 1}
+  surface: {r: 0.043, g: 0.067, b: 0.118, a: 0.88}
+  surfaceRaised: {r: 0.078, g: 0.118, b: 0.2, a: 0.94}
+  backdrop: {r: 0.02, g: 0.035, b: 0.071, a: 0.58}
+  borderGlow: {r: 0.149, g: 0.863, b: 1, a: 0.48}
+  shadowColor: {r: 0, g: 0.008, b: 0.024, a: 0.65}
+  textPrimary: {r: 0.949, g: 0.969, b: 1, a: 1}
+  textMuted: {r: 0.62, g: 0.702, b: 0.8, a: 1}
+  disabledTint: {r: 0.32, g: 0.36, b: 0.44, a: 0.65}
+  displayFont: {fileID: 0}
+  bodyFont: {fileID: 0}
+  titleSize: 56
+  headingSize: 34
+  subheadingSize: 22
+  bodySize: 18
+  captionSize: 14
+  hudNumberSize: 38
+  titleCharacterSpacing: 6
+  headingCharacterSpacing: 3
+  panelPadding: 24
+  elementSpacing: 14
+  buttonHeightLarge: 62
+  buttonHeightMedium: 50
+  buttonHeightSmall: 38
+  buttonTransitionSeconds: 0.12
+  screenTransitionSeconds: 0.24
+  hoverScale: 1.035
+  pressScale: 0.96
+  toastDurationSeconds: 2.2
+  reduceMotion: 0

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TagGame.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
@@ -28,6 +29,8 @@ namespace TagGame
 
         private Font uiFont;
         private GameObject rootPanel;
+        private UIToast globalToast;
+        private UITooltip globalTooltip;
 
         private GameObject startScreenPanel;
         private Text pressAnyKeyText;
@@ -447,6 +450,8 @@ namespace TagGame
             BuildOnlineLobbyScreen();
             BuildQuitConfirmModal();
             BuildRoomClosedModal();
+            globalToast = UIKit.CreateToast(rootPanel.transform);
+            globalTooltip = UIKit.CreateTooltip(rootPanel.transform);
         }
 
         private void BuildStartScreen()
@@ -1281,6 +1286,7 @@ namespace TagGame
             {
                 GUIUtility.systemCopyBuffer = code;
                 if (copyCodeBtnText != null) copyCodeBtnText.text = "COPIED!";
+                if (globalToast != null) globalToast.Show($"Room code {code} copied!", UIIconId.Copy, UITheme.Current.success);
                 copyFeedbackTimer = 2.0f;
             }
         }
@@ -1884,17 +1890,45 @@ namespace TagGame
 
         private GameObject CreateCard(string objName, Transform parent, Vector2 anchor, Vector2 size, Color bgColor, Color borderColor)
         {
+            UITheme theme = UITheme.Current;
             GameObject go = new GameObject(objName);
             go.transform.SetParent(parent, false);
-            Image img = go.AddComponent<Image>();
-            img.color = bgColor;
-            Outline outline = go.AddComponent<Outline>();
-            outline.effectColor = borderColor;
-            outline.effectDistance = new Vector2(2f, -2f);
-
             RectTransform rt = go.GetComponent<RectTransform>();
+            if (rt == null) rt = go.AddComponent<RectTransform>();
             rt.anchorMin = rt.anchorMax = anchor;
             rt.sizeDelta = size;
+
+            // Soft drop shadow behind chamfered panel
+            if (size.x >= 260f && size.y >= 100f)
+            {
+                GameObject sh = new GameObject("SoftShadow");
+                sh.transform.SetParent(go.transform, false);
+                Image shImg = sh.AddComponent<Image>();
+                shImg.sprite = UISpriteFactory.SoftShadow;
+                shImg.type = Image.Type.Sliced;
+                shImg.color = theme.shadowColor;
+                shImg.raycastTarget = false;
+                RectTransform shRt = sh.GetComponent<RectTransform>();
+                shRt.anchorMin = Vector2.zero;
+                shRt.anchorMax = Vector2.one;
+                shRt.offsetMin = new Vector2(-16f, -20f);
+                shRt.offsetMax = new Vector2(16f, 12f);
+            }
+
+            Image img = go.AddComponent<Image>();
+            img.sprite = UISpriteFactory.ChamferedPanel;
+            img.type = Image.Type.Sliced;
+            img.color = bgColor;
+
+            GameObject borderObj = new GameObject("GlowBorder");
+            borderObj.transform.SetParent(go.transform, false);
+            Image borderImg = borderObj.AddComponent<Image>();
+            borderImg.sprite = UISpriteFactory.ChamferedBorder;
+            borderImg.type = Image.Type.Sliced;
+            borderImg.color = borderColor;
+            borderImg.raycastTarget = false;
+            StretchFull(borderObj.GetComponent<RectTransform>());
+
             return go;
         }
 
@@ -1932,31 +1966,44 @@ namespace TagGame
 
         private Button CreateButton(string objName, Transform parent, string label, int fontSize, Vector2 anchor, Vector2 size, Color bgColor)
         {
+            UITheme theme = UITheme.Current;
             GameObject go = new GameObject(objName);
             go.transform.SetParent(parent, false);
             Image img = go.AddComponent<Image>();
+            img.sprite = UISpriteFactory.ChamferedPanel;
+            img.type = Image.Type.Sliced;
             img.color = bgColor;
 
             Button btn = go.AddComponent<Button>();
             ColorBlock colors = btn.colors;
             colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1.12f, 1.12f, 1.12f, 1f);
-            colors.pressedColor = new Color(0.82f, 0.82f, 0.82f, 1f);
-            colors.selectedColor = Color.white;
-            colors.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.5f);
+            colors.highlightedColor = new Color(1.14f, 1.14f, 1.14f, 1f);
+            colors.pressedColor = new Color(0.84f, 0.84f, 0.84f, 1f);
+            colors.selectedColor = new Color(1.10f, 1.10f, 1.10f, 1f);
+            colors.disabledColor = theme.disabledTint;
+            colors.fadeDuration = theme.buttonTransitionSeconds;
             btn.colors = colors;
 
-            Outline outline = go.AddComponent<Outline>();
-            outline.effectColor = new Color(1f, 1f, 1f, 0.16f);
-            outline.effectDistance = new Vector2(1.5f, -1.5f);
+            GameObject borderObj = new GameObject("GlowBorder");
+            borderObj.transform.SetParent(go.transform, false);
+            Image borderImg = borderObj.AddComponent<Image>();
+            borderImg.sprite = UISpriteFactory.ChamferedBorder;
+            borderImg.type = Image.Type.Sliced;
+            borderImg.color = new Color(theme.primary.r, theme.primary.g, theme.primary.b, 0.32f);
+            borderImg.raycastTarget = false;
+            StretchFull(borderObj.GetComponent<RectTransform>());
 
             RectTransform rt = go.GetComponent<RectTransform>();
             rt.anchorMin = rt.anchorMax = anchor;
             rt.sizeDelta = size;
 
+            // Attach subtle hover-scale / press-squash motion driven by UITheme
+            UIButtonMotion motion = go.AddComponent<UIButtonMotion>();
+            motion.Configure(btn, borderImg, theme.primary);
+
             if (!string.IsNullOrEmpty(label))
             {
-                Text txt = CreateText("Label", go.transform, label, fontSize, FontStyle.Bold, Color.white, new Vector2(0.5f, 0.5f), size);
+                Text txt = CreateText("Label", go.transform, label, fontSize, FontStyle.Bold, theme.textPrimary, new Vector2(0.5f, 0.5f), size);
                 txt.raycastTarget = false;
             }
 
