@@ -25,6 +25,10 @@ namespace TagGame
         private const string PrefShake = "Tag_CameraShake";
         private const string PrefColorblind = "Tag_Colorblind";
         private const string PrefReduceMotion = "Tag_ReduceMotion";
+        private const string PrefReduceFlashing = "Tag_ReduceFlashing";
+        private const string PrefHudScale = "Tag_HudScale";
+        private const string PrefAudioSubtitles = "Tag_AudioSubtitles";
+        private const string PrefTutorialDone = "Tag_TutorialDone";
         private const string PrefMapBestPrefix = "Tag_MapBest_";
 
         public static float MasterVolume
@@ -86,6 +90,58 @@ namespace TagGame
             }
         }
 
+        public static bool ReduceFlashing
+        {
+            get => PlayerPrefs.GetInt(PrefReduceFlashing, 0) == 1;
+            set { PlayerPrefs.SetInt(PrefReduceFlashing, value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
+        public static float HudScale
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetFloat(PrefHudScale, 1f), 0.80f, 1.25f);
+            set { PlayerPrefs.SetFloat(PrefHudScale, Mathf.Clamp(value, 0.80f, 1.25f)); PlayerPrefs.Save(); }
+        }
+
+        public static bool AudioSubtitles
+        {
+            get => PlayerPrefs.GetInt(PrefAudioSubtitles, 0) == 1;
+            set { PlayerPrefs.SetInt(PrefAudioSubtitles, value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
+        public static bool TutorialCompleted
+        {
+            get => PlayerPrefs.GetInt(PrefTutorialDone, 0) == 1;
+            set { PlayerPrefs.SetInt(PrefTutorialDone, value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
+        public static Color GetRunnerColor()
+        {
+            switch (Colorblind)
+            {
+                case ColorblindMode.Deuteranopia:
+                case ColorblindMode.Protanopia:
+                    return new Color(0.18f, 0.71f, 1.00f); // High-contrast Sky Blue
+                case ColorblindMode.Tritanopia:
+                    return new Color(0.00f, 0.90f, 0.83f); // Vivid Cyan-Teal
+                default:
+                    return UITheme.Current != null ? UITheme.Current.runner : new Color(0.165f, 0.722f, 1.0f);
+            }
+        }
+
+        public static Color GetChaserColor()
+        {
+            switch (Colorblind)
+            {
+                case ColorblindMode.Deuteranopia:
+                case ColorblindMode.Protanopia:
+                    return new Color(1.00f, 0.68f, 0.00f); // High-contrast Gold-Orange
+                case ColorblindMode.Tritanopia:
+                    return new Color(1.00f, 0.23f, 0.50f); // High-contrast Magenta-Coral
+                default:
+                    return new Color(0.85f, 0.09f, 0.09f); // Menacing Crimson Red
+            }
+        }
+
         public static int GetMapBestScore(ArenaMap map)
         {
             return PlayerPrefs.GetInt(PrefMapBestPrefix + map, 0);
@@ -117,6 +173,9 @@ namespace TagGame
             CameraShakeIntensity = 1f;
             Colorblind = ColorblindMode.Off;
             ReduceMotion = false;
+            ReduceFlashing = false;
+            HudScale = 1f;
+            AudioSubtitles = false;
         }
     }
 }

@@ -168,7 +168,7 @@ namespace TagGame
         }
 
         // --- Gameplay SFX ---
-        public void PlayCoin() { PlaySfx(coinClip); }
+        public void PlayCoin() { PlaySfx(coinClip); TagGame.UI.HudOverlayUI.NotifyAudioCue("[COIN COLLECTED]"); }
         public void PlayCoinCombo(int comboCount)
         {
             if (coinClip == null || sfxSource == null) return;
@@ -176,13 +176,14 @@ namespace TagGame
             sfxSource.pitch = Mathf.Clamp(1f + (comboCount - 1) * 0.065f, 1f, 1.48f);
             sfxSource.PlayOneShot(coinClip);
             sfxSource.pitch = prevPitch;
+            TagGame.UI.HudOverlayUI.NotifyAudioCue(comboCount > 1 ? $"[COIN COMBO x{comboCount}]" : "[COIN COLLECTED]");
         }
-        public void PlayAbility() { PlaySfx(abilityClip); }
-        public void PlayTrap() { PlaySfx(trapClip); }
-        public void PlayCatch() { DuckMusic(0.9f); PlaySfx(catchClip); }
+        public void PlayAbility() { PlaySfx(abilityClip); TagGame.UI.HudOverlayUI.NotifyAudioCue("[ABILITY ACTIVATED]"); }
+        public void PlayTrap() { PlaySfx(trapClip); TagGame.UI.HudOverlayUI.NotifyAudioCue("[TRAP TRIGGERED]"); }
+        public void PlayCatch() { DuckMusic(0.9f); PlaySfx(catchClip); TagGame.UI.HudOverlayUI.NotifyAudioCue("[PLAYER TAGGED]"); }
         public void PlayTick() { PlaySfx(tickClip); }
-        public void PlayGo() { PlaySfx(goClip); }
-        public void PlayJumpPad() { PlaySfx(jumpPadClip); }
+        public void PlayGo() { PlaySfx(goClip); TagGame.UI.HudOverlayUI.NotifyAudioCue("[GO!]"); }
+        public void PlayJumpPad() { PlaySfx(jumpPadClip); TagGame.UI.HudOverlayUI.NotifyAudioCue("[JUMP PAD LAUNCH]"); }
         public void PlayVault() { PlaySfx(vaultClip); }
         public void PlayJump() { PlaySfx(jumpClip); }
         public void PlayLand(float fallSpeed) { PlaySfx(fallSpeed > 8.5f ? landHeavyClip : landSoftClip); }
@@ -222,6 +223,7 @@ namespace TagGame
             {
                 if (sfxSource != null && heartbeatClip != null)
                     sfxSource.PlayOneShot(heartbeatClip, Mathf.Lerp(0.25f, 0.78f, proximity));
+                if (proximity > 0.35f) TagGame.UI.HudOverlayUI.NotifyAudioCue("[HEARTBEAT — CHASER NEARBY]");
                 heartbeatTimer = Mathf.Lerp(0.85f, 0.30f, proximity);
             }
         }

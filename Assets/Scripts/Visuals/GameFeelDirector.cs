@@ -223,7 +223,7 @@ namespace TagGame.Visuals
 
         public void TriggerScreenFlash(Color color, float alpha = -1f, float duration = 0.24f)
         {
-            if (flashImage == null || GameSettings.ReduceMotion) return;
+            if (flashImage == null || GameSettings.ReduceMotion || GameSettings.ReduceFlashing) return;
             flashBaseColor = color;
             flashBaseColor.a = alpha >= 0f ? alpha : flashIntensity;
             flashMaxDuration = Mathf.Max(0.05f, duration);

@@ -125,7 +125,7 @@ namespace TagGame.UI
             {
                 Color accent = revealedRole == PlayerRole.Chaser ? theme.chaser : theme.runner;
                 float flashAlpha = 0f;
-                if (!reduce && elapsed >= MatchFoundDuration && elapsed < MatchFoundDuration + 0.45f)
+                if (!reduce && !GameSettings.ReduceFlashing && elapsed >= MatchFoundDuration && elapsed < MatchFoundDuration + 0.45f)
                 {
                     float ft = 1f - (elapsed - MatchFoundDuration) / 0.45f;
                     flashAlpha = ft * 0.34f;

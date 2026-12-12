@@ -11,8 +11,16 @@ namespace TagGame.UI
     /// </summary>
     public class HudOverlayUI : MonoBehaviour
     {
+        private static HudOverlayUI activeInstance;
+        private FirstRunTutorialUI tutorialUI;
+        private GameObject subtitleObj;
+        private Text subtitleText;
+        private float subtitleTimer;
+
         private Font uiFont;
         private GameObject hudRoot;
+        private RectTransform leftCardRt;
+        private RectTransform roleBadgeRt;
 
         // Top Center: Timer + Progress Bar + Role Badge
         private Text timerText;
@@ -109,12 +117,28 @@ namespace TagGame.UI
 
         private void Awake()
         {
+            activeInstance = this;
             uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (uiFont == null) uiFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
             BuildHUD();
             BuildOfflinePause();
             BuildResultsScreen();
+            tutorialUI = gameObject.AddComponent<FirstRunTutorialUI>();
             HideAll();
+        }
+
+        public static void NotifyAudioCue(string caption)
+        {
+            if (activeInstance == null || !GameSettings.AudioSubtitles) return;
+            activeInstance.ShowSubtitle(caption);
+        }
+
+        private void ShowSubtitle(string caption)
+        {
+            if (subtitleObj == null || subtitleText == null || hudRoot == null || !hudRoot.activeSelf) return;
+            subtitleText.text = caption;
+            subtitleTimer = 2.0f;
+            subtitleObj.SetActive(true);
         }
 
         public void HideAll()
@@ -122,6 +146,7 @@ namespace TagGame.UI
             if (hudRoot != null) hudRoot.SetActive(false);
             if (pauseRoot != null) pauseRoot.SetActive(false);
             if (resultsRoot != null) resultsRoot.SetActive(false);
+            if (tutorialUI != null) tutorialUI.Hide();
         }
 
         public void ShowHUD()
@@ -132,7 +157,19 @@ namespace TagGame.UI
             lastKnownCoins = 0;
             displayedCoins = 0f;
             lastCountdownDisplay = -1;
+            ApplyHudScale();
             ShowContextualHintIfNew();
+            if (tutorialUI != null) tutorialUI.BeginIfNeeded();
+        }
+
+        private void ApplyHudScale()
+        {
+            float s = GameSettings.HudScale;
+            Vector3 sc = new Vector3(s, s, 1f);
+            if (leftCardRt != null) leftCardRt.localScale = sc;
+            if (roleBadgeRt != null) roleBadgeRt.localScale = sc;
+            if (abilityBarRoot != null) abilityBarRoot.transform.localScale = sc;
+            if (radarRoot != null) radarRoot.transform.localScale = sc;
         }
 
         public void ShowOfflinePause(bool show)
@@ -289,8 +326,8 @@ namespace TagGame.UI
                 }
             }
 
-            // Role badge
-            Color roleColor = isChaser ? theme.chaser : theme.runner;
+            // Role badge (uses Colorblind-safe palette when enabled)
+            Color roleColor = isChaser ? GameSettings.GetChaserColor() : GameSettings.GetRunnerColor();
             if (roleBadgeText != null)
             {
                 roleBadgeText.text = isFreeze
@@ -568,6 +605,12 @@ namespace TagGame.UI
 
             if (alertBannerObj != null) alertBannerObj.SetActive(!string.IsNullOrEmpty(alert));
             if (alertBannerText != null && !string.IsNullOrEmpty(alert)) alertBannerText.text = alert;
+
+            if (subtitleObj != null && subtitleTimer > 0f)
+            {
+                subtitleTimer -= Time.unscaledDeltaTime;
+                if (subtitleTimer <= 0f) subtitleObj.SetActive(false);
+            }
         }
 
         private void UpdateOffscreenAndRadar(GameManager gm)
@@ -653,7 +696,7 @@ namespace TagGame.UI
                     if (blipPos.magnitude > 54f) blipPos = blipPos.normalized * 54f;
                     radarBlipOpponent.anchoredPosition = blipPos;
                     Image blipImg = radarBlipOpponent.GetComponent<Image>();
-                    if (blipImg != null) blipImg.color = opp.CurrentRole == PlayerRole.Chaser ? UITheme.Current.chaser : UITheme.Current.runner;
+                    if (blipImg != null) blipImg.color = opp.CurrentRole == PlayerRole.Chaser ? GameSettings.GetChaserColor() : GameSettings.GetRunnerColor();
                 }
             }
         }
@@ -712,6 +755,7 @@ namespace TagGame.UI
             // Role Badge directly below timer
             GameObject rolePill = UIKit.CreatePanel("HudRoleBadge", hudRoot.transform,
                 new Vector2(0.5f, 0.855f), new Vector2(210f, 34f), theme.surfaceRaised, theme.runner, withShadow: false, withTopAccent: false);
+            roleBadgeRt = rolePill.GetComponent<RectTransform>();
             roleBadgeBg = rolePill.GetComponent<Image>();
             roleBadgeIcon = UIKit.CreateIcon("RoleIcon", rolePill.transform, UIIconId.Runner, new Vector2(0.14f, 0.5f), new Vector2(20f, 20f), theme.runner);
             roleBadgeText = MakeText(rolePill.transform, "RUNNER", 15, theme.runner, new Vector2(0.58f, 0.5f), new Vector2(150f, 26f));
@@ -719,6 +763,7 @@ namespace TagGame.UI
             // TOP LEFT: Round/Difficulty + Coins
             GameObject leftCard = UIKit.CreatePanel("HudLeftCard", hudRoot.transform,
                 new Vector2(0.115f, 0.935f), new Vector2(310f, 88f), theme.surface, theme.borderGlow, withShadow: true, withTopAccent: false);
+            leftCardRt = leftCard.GetComponent<RectTransform>();
             roundDiffText = MakeText(leftCard.transform, "ROUND 1/2  •  MEDIUM", 14, theme.textMuted, new Vector2(0.5f, 0.74f), new Vector2(280f, 22f));
             UIKit.CreateIcon("CoinIcon", leftCard.transform, UIIconId.Coin, new Vector2(0.16f, 0.34f), new Vector2(26f, 26f), theme.warning);
             MakeText(leftCard.transform, "COINS", 14, theme.textMuted, new Vector2(0.35f, 0.34f), new Vector2(80f, 24f));
@@ -863,6 +908,12 @@ namespace TagGame.UI
             oppDot.SetActive(false);
 
             MakeText(radarRoot.transform, "RADAR [M]", 10, theme.textMuted, new Vector2(0.5f, 0.08f), new Vector2(110f, 16f));
+
+            // Audio Cue Subtitles Pill (visible only when Audio Subtitles accessibility option is ON)
+            subtitleObj = UIKit.CreatePanel("AudioSubtitleBar", hudRoot.transform, new Vector2(0.5f, 0.21f), new Vector2(360f, 32f),
+                new Color(0.03f, 0.05f, 0.10f, 0.86f), theme.textMuted, withShadow: false, withTopAccent: false);
+            subtitleText = MakeText(subtitleObj.transform, "", 13, theme.textPrimary, new Vector2(0.5f, 0.5f), new Vector2(340f, 24f));
+            subtitleObj.SetActive(false);
         }
 
         private AbilitySlotUI CreateAbilitySlot(string name, Transform parent, Vector2 anchor)

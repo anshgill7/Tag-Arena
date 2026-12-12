@@ -114,8 +114,8 @@ namespace TagGame
             if (roleHaloMat != null)
             {
                 Color c = role == PlayerRole.Chaser
-                    ? new Color(0.85f, 0.09f, 0.09f)
-                    : new Color(0.14f, 0.56f, 0.85f);
+                    ? GameSettings.GetChaserColor()
+                    : GameSettings.GetRunnerColor();
                 if (roleHaloMat.HasProperty("_BaseColor")) roleHaloMat.SetColor("_BaseColor", c);
                 if (roleHaloMat.HasProperty("_EmissionColor"))
                 {

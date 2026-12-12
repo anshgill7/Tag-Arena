@@ -54,9 +54,9 @@ namespace TagGame
         private Text settingsMasterValText, settingsMusicValText, settingsSfxValText;
         private Text settingsResValText;
         private UIToggle settingsFullscreenToggle;
-        private Slider settingsFovSlider, settingsShakeSlider;
-        private Text settingsFovValText, settingsShakeValText;
-        private UIToggle settingsReduceMotionToggle;
+        private Slider settingsFovSlider, settingsShakeSlider, settingsHudScaleSlider;
+        private Text settingsFovValText, settingsShakeValText, settingsHudScaleValText, settingsColorblindValText;
+        private UIToggle settingsReduceMotionToggle, settingsReduceFlashingToggle, settingsSubtitlesToggle;
         private Text settingsStatusText;
         private readonly Dictionary<GameAction, Text> keybindButtonTexts = new Dictionary<GameAction, Text>();
         private readonly Dictionary<GameAction, Image> keybindButtonImages = new Dictionary<GameAction, Image>();
@@ -752,7 +752,12 @@ namespace TagGame
             if (settingsFovValText != null) settingsFovValText.text = $"{Mathf.RoundToInt(GameSettings.FieldOfView)}°";
             if (settingsShakeSlider != null) settingsShakeSlider.SetValueWithoutNotify(GameSettings.CameraShakeIntensity);
             if (settingsShakeValText != null) settingsShakeValText.text = $"{Mathf.RoundToInt(GameSettings.CameraShakeIntensity * 100f)}%";
+            if (settingsHudScaleSlider != null) settingsHudScaleSlider.SetValueWithoutNotify(GameSettings.HudScale);
+            if (settingsHudScaleValText != null) settingsHudScaleValText.text = $"{Mathf.RoundToInt(GameSettings.HudScale * 100f)}%";
+            if (settingsColorblindValText != null) settingsColorblindValText.text = GameSettings.Colorblind.ToString().ToUpperInvariant();
             if (settingsReduceMotionToggle != null) settingsReduceMotionToggle.SetValueWithoutNotify(GameSettings.ReduceMotion);
+            if (settingsReduceFlashingToggle != null) settingsReduceFlashingToggle.SetValueWithoutNotify(GameSettings.ReduceFlashing);
+            if (settingsSubtitlesToggle != null) settingsSubtitlesToggle.SetValueWithoutNotify(GameSettings.AudioSubtitles);
 
             foreach (GameAction action in KeyBindings.AllActions)
             {
@@ -921,21 +926,34 @@ namespace TagGame
             settingsFullscreenToggle = UIKit.CreateToggle("FullscreenToggle", videoTab.transform, Screen.fullScreen, new Vector2(0.76f, 0.34f));
             settingsFullscreenToggle.OnValueChanged += v => { PlayClickSfx(); Screen.fullScreen = v; };
 
-            // --- TAB 3: GAMEPLAY ---
+            // --- TAB 3: GAMEPLAY & ACCESSIBILITY (all live-wired) ---
             GameObject gameplayTab = CreateCard("Tab_Gameplay", tabRoot.transform, new Vector2(0.5f, 0.5f), new Vector2(920f, 495f), theme.surfaceRaised, theme.borderGlow);
             settingsTabPanels[3] = gameplayTab;
-            CreateText("GameplayHdr", gameplayTab.transform, "CAMERA & MOTION", 22, FontStyle.Bold, theme.primary, new Vector2(0.5f, 0.86f), new Vector2(600f, 34f));
+            CreateText("GameplayHdr", gameplayTab.transform, "CAMERA & ACCESSIBILITY", 20, FontStyle.Bold, theme.primary, new Vector2(0.5f, 0.91f), new Vector2(600f, 30f));
 
-            CreateSettingsSliderRow(gameplayTab.transform, "FIELD OF VIEW (FOV)", 0.66f, 60f, 105f, GameSettings.FieldOfView,
+            CreateSettingsSliderRow(gameplayTab.transform, "FIELD OF VIEW (FOV)", 0.78f, 60f, 105f, GameSettings.FieldOfView,
                 out settingsFovSlider, out settingsFovValText, v => { GameSettings.FieldOfView = v; settingsFovValText.text = $"{Mathf.RoundToInt(v)}°"; });
 
-            CreateSettingsSliderRow(gameplayTab.transform, "CAMERA SHAKE INTENSITY", 0.44f, 0f, 1f, GameSettings.CameraShakeIntensity,
+            CreateSettingsSliderRow(gameplayTab.transform, "CAMERA SHAKE", 0.61f, 0f, 1f, GameSettings.CameraShakeIntensity,
                 out settingsShakeSlider, out settingsShakeValText, v => { GameSettings.CameraShakeIntensity = v; settingsShakeValText.text = $"{Mathf.RoundToInt(v * 100f)}%"; });
 
-            Text rmLbl = CreateText("ReduceMotionLbl", gameplayTab.transform, "REDUCE MOTION", 19, FontStyle.Bold, theme.textPrimary, new Vector2(0.28f, 0.20f), new Vector2(360f, 34f));
-            rmLbl.alignment = TextAnchor.MiddleLeft;
-            settingsReduceMotionToggle = UIKit.CreateToggle("ReduceMotionToggle", gameplayTab.transform, GameSettings.ReduceMotion, new Vector2(0.76f, 0.20f));
+            CreateSettingsSliderRow(gameplayTab.transform, "HUD SCALE", 0.44f, 0.80f, 1.25f, GameSettings.HudScale,
+                out settingsHudScaleSlider, out settingsHudScaleValText, v => { GameSettings.HudScale = v; settingsHudScaleValText.text = $"{Mathf.RoundToInt(v * 100f)}%"; });
+
+            CreateSettingsCycleRow(gameplayTab.transform, "COLORBLIND COLORS", 0.27f, out settingsColorblindValText, CycleColorblindMode);
+
+            // Bottom row: 3 compact accessibility toggles (Reduce Motion, Reduce Flashing, Audio Subtitles)
+            CreateText("RmLbl", gameplayTab.transform, "REDUCE MOTION", 14, FontStyle.Bold, theme.textPrimary, new Vector2(0.14f, 0.14f), new Vector2(180f, 24f));
+            settingsReduceMotionToggle = UIKit.CreateToggle("ReduceMotionToggle", gameplayTab.transform, GameSettings.ReduceMotion, new Vector2(0.14f, 0.065f));
             settingsReduceMotionToggle.OnValueChanged += v => { PlayClickSfx(); GameSettings.ReduceMotion = v; };
+
+            CreateText("RfLbl", gameplayTab.transform, "REDUCE FLASHING", 14, FontStyle.Bold, theme.textPrimary, new Vector2(0.50f, 0.14f), new Vector2(190f, 24f));
+            settingsReduceFlashingToggle = UIKit.CreateToggle("ReduceFlashingToggle", gameplayTab.transform, GameSettings.ReduceFlashing, new Vector2(0.50f, 0.065f));
+            settingsReduceFlashingToggle.OnValueChanged += v => { PlayClickSfx(); GameSettings.ReduceFlashing = v; };
+
+            CreateText("SubLbl", gameplayTab.transform, "AUDIO SUBTITLES", 14, FontStyle.Bold, theme.textPrimary, new Vector2(0.86f, 0.14f), new Vector2(190f, 24f));
+            settingsSubtitlesToggle = UIKit.CreateToggle("SubtitlesToggle", gameplayTab.transform, GameSettings.AudioSubtitles, new Vector2(0.86f, 0.065f));
+            settingsSubtitlesToggle.OnValueChanged += v => { PlayClickSfx(); GameSettings.AudioSubtitles = v; };
 
             settingsStatusText = CreateText("SettingsStatusText", card.transform, "All changes save automatically.",
                 16, FontStyle.Bold, theme.warning, new Vector2(0.5f, 0.14f), new Vector2(860f, 28f));
