@@ -78,9 +78,11 @@ namespace TagGame.UI
         private int lastCountdownDisplay = -1;
         private float countdownPunch;
 
-        // Off-screen indicator arrow + Mini-Radar
+        // Off-screen indicator arrow + Through-wall Tracker Lock markers + Mini-Radar
         private RectTransform offscreenArrowRt;
         private Image offscreenArrowImg;
+        private readonly List<RectTransform> trackerMarkerRoots = new List<RectTransform>();
+        private readonly List<Text> trackerMarkerDistTexts = new List<Text>();
         private GameObject radarRoot;
         private RectTransform radarBlipOpponent;
         private bool radarEnabled = true;
@@ -620,6 +622,10 @@ namespace TagGame.UI
             if (player == null || cam == null)
             {
                 if (offscreenArrowRt != null) offscreenArrowRt.gameObject.SetActive(false);
+                for (int i = 0; i < trackerMarkerRoots.Count; i++)
+                {
+                    if (trackerMarkerRoots[i] != null) trackerMarkerRoots[i].gameObject.SetActive(false);
+                }
                 return;
             }
 
@@ -653,11 +659,28 @@ namespace TagGame.UI
                     focusColor = UITheme.Current.danger;
                 }
             }
-            else if (player.IsTrackerActive && gm.BotParticipant != null)
+            else if (player.IsTrackerActive)
             {
-                focusTarget = gm.BotParticipant;
-                focusColor = UITheme.Current.warning;
+                if (gm.CurrentMode == GameMode.FreezeTag && gm.ActiveParticipants != null)
+                {
+                    float bestD = float.MaxValue;
+                    var all = gm.ActiveParticipants;
+                    for (int i = 0; i < all.Count; i++)
+                    {
+                        TagParticipant t = all[i];
+                        if (t == null || t == player || t.CurrentRole != PlayerRole.Runner || t.IsFrozen) continue;
+                        float d = Vector3.Distance(player.transform.position, t.transform.position);
+                        if (d < bestD) { bestD = d; focusTarget = t; }
+                    }
+                }
+                else
+                {
+                    focusTarget = gm.BotParticipant;
+                }
+                focusColor = new Color(0.78f, 0.36f, 1.0f);
             }
+
+            UpdateTrackerMarkers(gm, player, cam, isChaser);
 
             if (offscreenArrowRt != null)
             {
@@ -699,6 +722,110 @@ namespace TagGame.UI
                     if (blipImg != null) blipImg.color = opp.CurrentRole == PlayerRole.Chaser ? GameSettings.GetChaserColor() : GameSettings.GetRunnerColor();
                 }
             }
+        }
+
+        private void UpdateTrackerMarkers(GameManager gm, TagParticipant player, Camera cam, bool isChaser)
+        {
+            int used = 0;
+            if (isChaser && player.IsTrackerActive && cam != null)
+            {
+                if (gm.CurrentMode == GameMode.FreezeTag && gm.ActiveParticipants != null)
+                {
+                    var all = gm.ActiveParticipants;
+                    for (int i = 0; i < all.Count; i++)
+                    {
+                        TagParticipant t = all[i];
+                        if (t != null && t != player && t.CurrentRole == PlayerRole.Runner && !t.IsFrozen)
+                        {
+                            PositionTrackerMarker(used++, t, player, cam);
+                        }
+                    }
+                }
+                else if (gm.BotParticipant != null && gm.BotParticipant != player)
+                {
+                    PositionTrackerMarker(used++, gm.BotParticipant, player, cam);
+                }
+            }
+
+            for (int i = used; i < trackerMarkerRoots.Count; i++)
+            {
+                if (trackerMarkerRoots[i] != null) trackerMarkerRoots[i].gameObject.SetActive(false);
+            }
+        }
+
+        private void PositionTrackerMarker(int index, TagParticipant target, TagParticipant player, Camera cam)
+        {
+            while (trackerMarkerRoots.Count <= index)
+            {
+                CreateTrackerMarkerPoolItem();
+            }
+
+            RectTransform rt = trackerMarkerRoots[index];
+            Text distText = trackerMarkerDistTexts[index];
+            Vector3 worldPos = target.transform.position + Vector3.up * 2.15f;
+            Vector3 vp = cam.WorldToViewportPoint(worldPos);
+            bool inFront = vp.z > 0.1f && vp.x >= 0.03f && vp.x <= 0.97f && vp.y >= 0.03f && vp.y <= 0.97f;
+
+            rt.gameObject.SetActive(inFront);
+            if (!inFront) return;
+
+            rt.anchorMin = rt.anchorMax = new Vector2(vp.x, vp.y);
+            rt.anchoredPosition = Vector2.zero;
+
+            float dist = Vector3.Distance(player.transform.position, target.transform.position);
+            if (distText != null) distText.text = $"{Mathf.RoundToInt(dist)}m";
+
+            if (!GameSettings.ReduceMotion)
+            {
+                float pulse = 1f + Mathf.Sin(Time.unscaledTime * 6f) * 0.08f;
+                rt.localScale = new Vector3(pulse, pulse, 1f);
+            }
+            else
+            {
+                rt.localScale = Vector3.one;
+            }
+        }
+
+        private void CreateTrackerMarkerPoolItem()
+        {
+            Color trackerPurple = new Color(0.82f, 0.42f, 1.0f, 0.95f);
+            GameObject root = new GameObject($"TrackerLock_{trackerMarkerRoots.Count}");
+            root.transform.SetParent(hudRoot.transform, false);
+            RectTransform rt = root.AddComponent<RectTransform>();
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(44f, 44f);
+
+            // Outer diamond ring (rotated square)
+            GameObject diamond = new GameObject("Diamond");
+            diamond.transform.SetParent(root.transform, false);
+            Image dImg = diamond.AddComponent<Image>();
+            dImg.sprite = UISpriteFactory.ChamferedBorder;
+            dImg.type = Image.Type.Sliced;
+            dImg.color = trackerPurple;
+            dImg.raycastTarget = false;
+            RectTransform dRt = diamond.GetComponent<RectTransform>();
+            dRt.anchorMin = dRt.anchorMax = new Vector2(0.5f, 0.5f);
+            dRt.sizeDelta = new Vector2(26f, 26f);
+            dRt.localRotation = Quaternion.Euler(0f, 0f, 45f);
+
+            // Center dot
+            GameObject dot = new GameObject("Dot");
+            dot.transform.SetParent(root.transform, false);
+            Image dotImg = dot.AddComponent<Image>();
+            dotImg.color = new Color(0.35f, 0.95f, 1.0f, 1f);
+            dotImg.raycastTarget = false;
+            RectTransform dotRt = dot.GetComponent<RectTransform>();
+            dotRt.anchorMin = dotRt.anchorMax = new Vector2(0.5f, 0.5f);
+            dotRt.sizeDelta = new Vector2(6f, 6f);
+            dotRt.localRotation = Quaternion.Euler(0f, 0f, 45f);
+
+            // Distance readout below diamond
+            Text distText = MakeText(root.transform, "12m", 13, trackerPurple, new Vector2(0.5f, 0.5f), new Vector2(72f, 20f));
+            distText.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -26f);
+
+            root.SetActive(false);
+            trackerMarkerRoots.Add(rt);
+            trackerMarkerDistTexts.Add(distText);
         }
 
         private string FormatTime(float seconds)

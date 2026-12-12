@@ -54,7 +54,21 @@ namespace TagGame
 
         public void SetTrackerBeaconVisible(bool visible)
         {
-            if (trackerBeacon != null) trackerBeacon.SetActive(visible);
+            if (trackerBeacon == null && visible)
+            {
+                trackerBeacon = new GameObject("TrackerBeacon");
+                trackerBeacon.transform.SetParent(transform, false);
+            }
+            if (trackerBeacon != null)
+            {
+                if (visible)
+                {
+                    TrackerPulseVisual visual = trackerBeacon.GetComponent<TrackerPulseVisual>();
+                    if (visual == null) visual = trackerBeacon.AddComponent<TrackerPulseVisual>();
+                    visual.EnsureBuilt();
+                }
+                trackerBeacon.SetActive(visible);
+            }
         }
 
         public void SetRole(PlayerRole role, Material roleMaterial = null)
@@ -81,8 +95,9 @@ namespace TagGame
                 for (int i = 0; i < bodyRenderers.Length; i++)
                 {
                     Renderer r = bodyRenderers[i];
-                    if (r != null && r.gameObject != trackerBeacon && r.gameObject != iceBlockVisual && r != roleHaloRenderer)
-                        r.sharedMaterial = roleMaterial;
+                    if (r == null || r.gameObject == iceBlockVisual || r == roleHaloRenderer) continue;
+                    if (trackerBeacon != null && r.transform.IsChildOf(trackerBeacon.transform)) continue;
+                    r.sharedMaterial = roleMaterial;
                 }
             }
             if (!isPlayer) UpdateRoleOverheadMarker(role);
@@ -130,6 +145,7 @@ namespace TagGame
             IsFrozen = frozen;
             UnfreezeProgress = 0f;
             if (iceBlockVisual != null) iceBlockVisual.SetActive(frozen);
+            if (frozen) SetTrackerBeaconVisible(false);
             ApplySpeedMultiplier();
         }
 
@@ -245,8 +261,11 @@ namespace TagGame
                 var all = GameManager.Instance.ActiveParticipants;
                 for (int i = 0; i < all.Count; i++)
                 {
-                    if (all[i] != null && all[i].CurrentRole == PlayerRole.Runner && !all[i].IsFrozen)
-                        all[i].SetTrackerBeaconVisible(visible);
+                    if (all[i] != null && all[i].CurrentRole == PlayerRole.Runner)
+                    {
+                        bool show = visible && !all[i].IsFrozen;
+                        all[i].SetTrackerBeaconVisible(show);
+                    }
                 }
             }
             else if (opponent != null)
@@ -434,6 +453,7 @@ namespace TagGame
             {
                 TrackerRemaining = 6f;
                 SetAllRunnersBeacons(true);
+                GameFeelDirector.Instance.OnGlobalSonar(transform.position);
             }
 
             if (isPlayer && TagAudio.Instance != null) TagAudio.Instance.PlayAbility();

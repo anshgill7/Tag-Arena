@@ -34,6 +34,7 @@ namespace TagGame
         private Vector3 basePosition;
         private float respawnTimer;
         private bool isAvailable = true;
+        private bool lastRenderVisible = true;
         private Renderer[] renderers;
         private Collider triggerCollider;
 
@@ -75,6 +76,8 @@ namespace TagGame
 
         private void Update()
         {
+            ApplyVisualVisibility();
+
             if (!isAvailable)
             {
                 if (GameManager.Instance != null && GameManager.Instance.State == GameState.Playing)
@@ -121,7 +124,10 @@ namespace TagGame
             {
                 if (participant.CurrentRole != PlayerRole.Runner) return;
                 GameManager.Instance.OnCoinCollected(participant, coinPoints);
-                GameFeelDirector.Instance.OnCoinPickedUp(transform.position, participant.IsPlayer);
+                if (participant.IsPlayer || ShouldBeVisibleToLocalPlayer())
+                {
+                    GameFeelDirector.Instance.OnCoinPickedUp(transform.position, participant.IsPlayer);
+                }
                 Consume();
             }
             else if (kind == PickupKind.ChaserAbility)
@@ -144,11 +150,32 @@ namespace TagGame
         {
             isAvailable = available;
             if (triggerCollider != null) triggerCollider.enabled = available;
+            ApplyVisualVisibility(force: true);
+        }
+
+        private bool ShouldBeVisibleToLocalPlayer()
+        {
+            GameManager gm = GameManager.Instance;
+            if (gm == null || gm.State == GameState.Home || gm.PlayerParticipant == null)
+                return true;
+
+            PlayerRole localRole = gm.PlayerParticipant.CurrentRole;
+            if (kind == PickupKind.Coin) return localRole == PlayerRole.Runner;
+            if (kind == PickupKind.ChaserAbility) return localRole == PlayerRole.Chaser;
+            return true;
+        }
+
+        private void ApplyVisualVisibility(bool force = false)
+        {
+            bool shouldRender = isAvailable && ShouldBeVisibleToLocalPlayer();
+            if (!force && shouldRender == lastRenderVisible) return;
+            lastRenderVisible = shouldRender;
+
             if (renderers != null)
             {
                 for (int i = 0; i < renderers.Length; i++)
                 {
-                    if (renderers[i] != null) renderers[i].enabled = available;
+                    if (renderers[i] != null) renderers[i].enabled = shouldRender;
                 }
             }
         }

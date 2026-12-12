@@ -1303,14 +1303,11 @@ namespace TagGame.Editor
                 Object.DestroyImmediate(visor.GetComponent<Collider>());
             }
 
-            // Tall glowing beacon visible when TrackerPulse / Global Sonar is active
-            trackerBeacon = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            trackerBeacon.name = "TrackerBeacon";
-            trackerBeacon.transform.SetParent(bot.transform);
-            trackerBeacon.transform.localPosition = new Vector3(0f, 5.5f, 0f);
-            trackerBeacon.transform.localScale = new Vector3(0.35f, 4.5f, 0.35f);
-            Object.DestroyImmediate(trackerBeacon.GetComponent<Collider>());
-            trackerBeacon.GetComponent<Renderer>().sharedMaterial = beaconMat;
+            // Holographic tracker beacon visible when TrackerPulse / Global Sonar is active
+            trackerBeacon = new GameObject("TrackerBeacon");
+            trackerBeacon.transform.SetParent(bot.transform, false);
+            trackerBeacon.transform.localPosition = Vector3.zero;
+            trackerBeacon.AddComponent<TagGame.Visuals.TrackerPulseVisual>();
             trackerBeacon.SetActive(false);
 
             // Glowing Ice Block shown when frozen in Freeze Tag Mode
