@@ -194,8 +194,8 @@ namespace TagGame.UI
             UITheme theme = UITheme.Current;
             if (resultsBannerText != null)
             {
-                if (playerTotal > botTotal) { resultsBannerText.text = "YOU WIN!"; resultsBannerText.color = theme.success; }
-                else if (botTotal > playerTotal) { resultsBannerText.text = "OPPONENT WINS"; resultsBannerText.color = theme.danger; }
+                if (playerTotal > botTotal) { resultsBannerText.text = "YOU WIN!"; resultsBannerText.color = theme.success; if (TagAudio.Instance != null) TagAudio.Instance.PlayWinStinger(); }
+                else if (botTotal > playerTotal) { resultsBannerText.text = "OPPONENT WINS"; resultsBannerText.color = theme.danger; if (TagAudio.Instance != null) TagAudio.Instance.PlayLoseStinger(); }
                 else { resultsBannerText.text = "MATCH DRAW"; resultsBannerText.color = theme.warning; }
             }
 
@@ -417,7 +417,11 @@ namespace TagGame.UI
             if (!visible) return;
 
             bool onCd = cooldown > 0.05f;
-            if (slot.wasOnCooldown && !onCd) slot.readyFlashTimer = 0.45f;
+            if (slot.wasOnCooldown && !onCd)
+            {
+                slot.readyFlashTimer = 0.45f;
+                if (TagAudio.Instance != null) TagAudio.Instance.PlayCooldownReady();
+            }
             slot.wasOnCooldown = onCd;
 
             if (slot.keyText != null) slot.keyText.text = keyGlyph;

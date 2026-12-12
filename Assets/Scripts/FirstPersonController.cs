@@ -250,6 +250,7 @@ namespace TagGame
                 {
                     landingSquashOffset = Mathf.Clamp(landedSpeed * 0.022f, 0.06f, 0.24f);
                     GameFeelDirector.Instance.OnLanding(transform.position, landedSpeed);
+                    if (TagAudio.Instance != null) TagAudio.Instance.PlayLand(landedSpeed);
                 }
 
                 bool wantsRoll = kb.cKey.isPressed || kb.leftCtrlKey.isPressed || KeyBindings.IsPressed(GameAction.Sprint);
@@ -290,6 +291,7 @@ namespace TagGame
                 coyoteTimer = 0f;
                 if (z > 0.1f && TryStartVault()) return;
                 verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                if (TagAudio.Instance != null) TagAudio.Instance.PlayJump();
             }
 
             verticalVelocity += gravity * Time.deltaTime;

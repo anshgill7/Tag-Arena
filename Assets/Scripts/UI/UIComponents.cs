@@ -140,7 +140,7 @@ namespace TagGame.UI
             }
         }
 
-        public void OnPointerEnter(PointerEventData eventData) { if (Button == null || Button.interactable) isHovered = true; }
+        public void OnPointerEnter(PointerEventData eventData) { if (Button == null || Button.interactable) { isHovered = true; if (TagAudio.Instance != null) TagAudio.Instance.PlayUiHover(); } }
         public void OnPointerExit(PointerEventData eventData) { isHovered = false; isPressed = false; }
         public void OnPointerDown(PointerEventData eventData) { if (Button == null || Button.interactable) isPressed = true; }
         public void OnPointerUp(PointerEventData eventData) { isPressed = false; }
@@ -433,6 +433,7 @@ namespace TagGame.UI
             showing = true;
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
+            if (TagAudio.Instance != null) TagAudio.Instance.PlayUiToast();
         }
 
         private void Update()
@@ -637,7 +638,7 @@ namespace TagGame.UI
             }
         }
 
-        public void OnPointerEnter(PointerEventData eventData) { if (button == null || button.interactable) hovered = true; }
+        public void OnPointerEnter(PointerEventData eventData) { if (button == null || button.interactable) { hovered = true; if (TagAudio.Instance != null) TagAudio.Instance.PlayUiHover(); } }
         public void OnPointerExit(PointerEventData eventData) { hovered = false; pressed = false; }
         public void OnPointerDown(PointerEventData eventData) { if (button == null || button.interactable) pressed = true; }
         public void OnPointerUp(PointerEventData eventData) { pressed = false; }

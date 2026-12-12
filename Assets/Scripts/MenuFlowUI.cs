@@ -50,8 +50,8 @@ namespace TagGame
         private Slider settingsSensitivitySlider;
         private Text settingsSensitivityValueText;
         private UIToggle settingsInvertYToggle;
-        private Slider settingsMasterSlider;
-        private Text settingsMasterValText;
+        private Slider settingsMasterSlider, settingsMusicSlider, settingsSfxSlider;
+        private Text settingsMasterValText, settingsMusicValText, settingsSfxValText;
         private Text settingsResValText;
         private UIToggle settingsFullscreenToggle;
         private Slider settingsFovSlider, settingsShakeSlider;
@@ -444,7 +444,7 @@ namespace TagGame
 
         private void GoBack()
         {
-            PlayClickSfx();
+            if (TagAudio.Instance != null) TagAudio.Instance.PlayUiBack();
             if (screenHistory.Count > 0)
             {
                 MenuScreen prev = screenHistory.Pop();
@@ -492,7 +492,7 @@ namespace TagGame
 
         private void PlayClickSfx()
         {
-            if (TagAudio.Instance != null) TagAudio.Instance.PlayTick();
+            if (TagAudio.Instance != null) TagAudio.Instance.PlayUiClick();
         }
 
         private void BuildUI()
@@ -739,6 +739,10 @@ namespace TagGame
 
             if (settingsMasterSlider != null) settingsMasterSlider.SetValueWithoutNotify(GameSettings.MasterVolume);
             if (settingsMasterValText != null) settingsMasterValText.text = $"{Mathf.RoundToInt(GameSettings.MasterVolume * 100f)}%";
+            if (settingsMusicSlider != null) settingsMusicSlider.SetValueWithoutNotify(GameSettings.MusicVolume);
+            if (settingsMusicValText != null) settingsMusicValText.text = $"{Mathf.RoundToInt(GameSettings.MusicVolume * 100f)}%";
+            if (settingsSfxSlider != null) settingsSfxSlider.SetValueWithoutNotify(GameSettings.SfxVolume);
+            if (settingsSfxValText != null) settingsSfxValText.text = $"{Mathf.RoundToInt(GameSettings.SfxVolume * 100f)}%";
 
             if (settingsResValText != null)
                 settingsResValText.text = $"{Screen.width} × {Screen.height}";
@@ -893,13 +897,17 @@ namespace TagGame
                 CreateEditableKeybindRow(controlsTab.transform, actions[i], colAnchorX, rowAnchorY);
             }
 
-            // --- TAB 1: AUDIO (only live-wired Master Volume; Music/SFX added in Stage 7) ---
+            // --- TAB 1: AUDIO (Master, Music & SFX live-wired to TagAudio buses) ---
             GameObject audioTab = CreateCard("Tab_Audio", tabRoot.transform, new Vector2(0.5f, 0.5f), new Vector2(920f, 495f), theme.surfaceRaised, theme.borderGlow);
             settingsTabPanels[1] = audioTab;
-            CreateText("AudioHdr", audioTab.transform, "AUDIO VOLUME", 22, FontStyle.Bold, theme.primary, new Vector2(0.5f, 0.85f), new Vector2(600f, 34f));
+            CreateText("AudioHdr", audioTab.transform, "AUDIO VOLUME", 22, FontStyle.Bold, theme.primary, new Vector2(0.5f, 0.88f), new Vector2(600f, 34f));
 
-            CreateSettingsSliderRow(audioTab.transform, "MASTER VOLUME", 0.54f, 0f, 1f, GameSettings.MasterVolume,
+            CreateSettingsSliderRow(audioTab.transform, "MASTER VOLUME", 0.68f, 0f, 1f, GameSettings.MasterVolume,
                 out settingsMasterSlider, out settingsMasterValText, v => { GameSettings.MasterVolume = v; settingsMasterValText.text = $"{Mathf.RoundToInt(v * 100f)}%"; });
+            CreateSettingsSliderRow(audioTab.transform, "MUSIC VOLUME", 0.46f, 0f, 1f, GameSettings.MusicVolume,
+                out settingsMusicSlider, out settingsMusicValText, v => { GameSettings.MusicVolume = v; settingsMusicValText.text = $"{Mathf.RoundToInt(v * 100f)}%"; });
+            CreateSettingsSliderRow(audioTab.transform, "SFX & UI VOLUME", 0.24f, 0f, 1f, GameSettings.SfxVolume,
+                out settingsSfxSlider, out settingsSfxValText, v => { GameSettings.SfxVolume = v; settingsSfxValText.text = $"{Mathf.RoundToInt(v * 100f)}%"; });
 
             // --- TAB 2: VIDEO ---
             GameObject videoTab = CreateCard("Tab_Video", tabRoot.transform, new Vector2(0.5f, 0.5f), new Vector2(920f, 495f), theme.surfaceRaised, theme.borderGlow);
@@ -1505,6 +1513,7 @@ namespace TagGame
 
         private void HandleLobbyError(string errorMessage)
         {
+            if (TagAudio.Instance != null) TagAudio.Instance.PlayUiError();
             if (hostCreateRoomBtn != null) hostCreateRoomBtn.interactable = true;
             if (onlineJoinSubmitBtn != null) onlineJoinSubmitBtn.interactable = true;
 
