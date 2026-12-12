@@ -1,3 +1,4 @@
+using TagGame.Visuals;
 using UnityEngine;
 
 namespace TagGame
@@ -24,6 +25,7 @@ namespace TagGame
                 fps.Launch(launchVelocity);
                 lastLaunchTime = Time.time;
                 if (TagAudio.Instance != null) TagAudio.Instance.PlayJumpPad();
+                GameFeelDirector.Instance.OnJumpPadLaunched(transform.position, isLocalPlayer: true);
                 return;
             }
 
@@ -33,6 +35,7 @@ namespace TagGame
                 bot.Launch(launchVelocity);
                 lastLaunchTime = Time.time;
                 if (TagAudio.Instance != null) TagAudio.Instance.PlayJumpPad();
+                GameFeelDirector.Instance.OnJumpPadLaunched(transform.position, isLocalPlayer: false);
             }
         }
     }

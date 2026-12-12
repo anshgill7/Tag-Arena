@@ -54,8 +54,8 @@ namespace TagGame
         private Text settingsMasterValText;
         private Text settingsResValText;
         private UIToggle settingsFullscreenToggle;
-        private Slider settingsFovSlider;
-        private Text settingsFovValText;
+        private Slider settingsFovSlider, settingsShakeSlider;
+        private Text settingsFovValText, settingsShakeValText;
         private UIToggle settingsReduceMotionToggle;
         private Text settingsStatusText;
         private readonly Dictionary<GameAction, Text> keybindButtonTexts = new Dictionary<GameAction, Text>();
@@ -746,6 +746,8 @@ namespace TagGame
 
             if (settingsFovSlider != null) settingsFovSlider.SetValueWithoutNotify(GameSettings.FieldOfView);
             if (settingsFovValText != null) settingsFovValText.text = $"{Mathf.RoundToInt(GameSettings.FieldOfView)}°";
+            if (settingsShakeSlider != null) settingsShakeSlider.SetValueWithoutNotify(GameSettings.CameraShakeIntensity);
+            if (settingsShakeValText != null) settingsShakeValText.text = $"{Mathf.RoundToInt(GameSettings.CameraShakeIntensity * 100f)}%";
             if (settingsReduceMotionToggle != null) settingsReduceMotionToggle.SetValueWithoutNotify(GameSettings.ReduceMotion);
 
             foreach (GameAction action in KeyBindings.AllActions)
@@ -911,17 +913,20 @@ namespace TagGame
             settingsFullscreenToggle = UIKit.CreateToggle("FullscreenToggle", videoTab.transform, Screen.fullScreen, new Vector2(0.76f, 0.34f));
             settingsFullscreenToggle.OnValueChanged += v => { PlayClickSfx(); Screen.fullScreen = v; };
 
-            // --- TAB 3: GAMEPLAY (only live-wired FOV & Reduce Motion; Camera Shake & Colorblind added in Stages 6 & 8) ---
+            // --- TAB 3: GAMEPLAY ---
             GameObject gameplayTab = CreateCard("Tab_Gameplay", tabRoot.transform, new Vector2(0.5f, 0.5f), new Vector2(920f, 495f), theme.surfaceRaised, theme.borderGlow);
             settingsTabPanels[3] = gameplayTab;
             CreateText("GameplayHdr", gameplayTab.transform, "CAMERA & MOTION", 22, FontStyle.Bold, theme.primary, new Vector2(0.5f, 0.86f), new Vector2(600f, 34f));
 
-            CreateSettingsSliderRow(gameplayTab.transform, "FIELD OF VIEW (FOV)", 0.60f, 60f, 105f, GameSettings.FieldOfView,
+            CreateSettingsSliderRow(gameplayTab.transform, "FIELD OF VIEW (FOV)", 0.66f, 60f, 105f, GameSettings.FieldOfView,
                 out settingsFovSlider, out settingsFovValText, v => { GameSettings.FieldOfView = v; settingsFovValText.text = $"{Mathf.RoundToInt(v)}°"; });
 
-            Text rmLbl = CreateText("ReduceMotionLbl", gameplayTab.transform, "REDUCE MOTION", 19, FontStyle.Bold, theme.textPrimary, new Vector2(0.28f, 0.30f), new Vector2(360f, 34f));
+            CreateSettingsSliderRow(gameplayTab.transform, "CAMERA SHAKE INTENSITY", 0.44f, 0f, 1f, GameSettings.CameraShakeIntensity,
+                out settingsShakeSlider, out settingsShakeValText, v => { GameSettings.CameraShakeIntensity = v; settingsShakeValText.text = $"{Mathf.RoundToInt(v * 100f)}%"; });
+
+            Text rmLbl = CreateText("ReduceMotionLbl", gameplayTab.transform, "REDUCE MOTION", 19, FontStyle.Bold, theme.textPrimary, new Vector2(0.28f, 0.20f), new Vector2(360f, 34f));
             rmLbl.alignment = TextAnchor.MiddleLeft;
-            settingsReduceMotionToggle = UIKit.CreateToggle("ReduceMotionToggle", gameplayTab.transform, GameSettings.ReduceMotion, new Vector2(0.76f, 0.30f));
+            settingsReduceMotionToggle = UIKit.CreateToggle("ReduceMotionToggle", gameplayTab.transform, GameSettings.ReduceMotion, new Vector2(0.76f, 0.20f));
             settingsReduceMotionToggle.OnValueChanged += v => { PlayClickSfx(); GameSettings.ReduceMotion = v; };
 
             settingsStatusText = CreateText("SettingsStatusText", card.transform, "All changes save automatically.",

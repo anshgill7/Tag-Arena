@@ -1,3 +1,4 @@
+using TagGame.Visuals;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
@@ -49,6 +50,17 @@ namespace TagGame
         private float rollTimer;
         private Vector3 rollDir;
         private float heavyLandTimer;
+
+        // Stage 6: Coyote time, jump buffer, landing squash & camera shake
+        [Header("Game Feel")]
+        [SerializeField] private float coyoteTime = 0.11f;
+        [SerializeField] private float jumpBufferTime = 0.12f;
+        private float coyoteTimer;
+        private float jumpBufferTimer;
+        private float landingSquashOffset;
+        private float shakeTimer;
+        private float shakeDuration;
+        private float shakeIntensity;
 
         public float StaminaNormalized => currentStamina / maxStamina;
         public float MouseSensitivity
@@ -139,6 +151,16 @@ namespace TagGame
             speedMultiplier = Mathf.Max(0.1f, multiplier);
         }
 
+        public void AddCameraShake(float intensity, float duration)
+        {
+            if (GameSettings.ReduceMotion) return;
+            float scaled = intensity * GameSettings.CameraShakeIntensity;
+            if (scaled <= 0.001f) return;
+            shakeIntensity = Mathf.Max(shakeIntensity, scaled);
+            shakeDuration = Mathf.Max(shakeDuration, duration);
+            shakeTimer = Mathf.Max(shakeTimer, duration);
+        }
+
         public void ResetState(Vector3 position, Quaternion rotation)
         {
             isVaulting = false;
@@ -220,24 +242,37 @@ namespace TagGame
             Vector3 dir = (transform.right * x + transform.forward * z).normalized;
             isSprinting = KeyBindings.IsPressed(GameAction.Sprint) && dir.sqrMagnitude > 0.01f && currentStamina > 1f;
 
-            // Check landing from a high fall: roll to keep momentum, otherwise brief heavy-landing slowdown
+            // Check landing from a high fall: roll to keep momentum, otherwise brief landing squash + dust puff
             if (!wasGrounded && controller.isGrounded)
             {
+                float landedSpeed = peakFallSpeed;
+                if (landedSpeed > 3.2f)
+                {
+                    landingSquashOffset = Mathf.Clamp(landedSpeed * 0.022f, 0.06f, 0.24f);
+                    GameFeelDirector.Instance.OnLanding(transform.position, landedSpeed);
+                }
+
                 bool wantsRoll = kb.cKey.isPressed || kb.leftCtrlKey.isPressed || KeyBindings.IsPressed(GameAction.Sprint);
-                if (peakFallSpeed > 9.0f && wantsRoll && z > 0.1f)
+                if (landedSpeed > 9.0f && wantsRoll && z > 0.1f)
                 {
                     StartRoll(dir.sqrMagnitude > 0.01f ? dir : transform.forward);
                     peakFallSpeed = 0f;
                     wasGrounded = true;
                     return;
                 }
-                else if (peakFallSpeed > 11.5f)
+                else if (landedSpeed > 11.5f)
                 {
                     heavyLandTimer = 0.35f;
                 }
                 peakFallSpeed = 0f;
             }
             wasGrounded = controller.isGrounded;
+
+            if (controller.isGrounded) coyoteTimer = coyoteTime;
+            else coyoteTimer = Mathf.Max(0f, coyoteTimer - Time.deltaTime);
+
+            if (KeyBindings.WasPressedThisFrame(GameAction.Jump)) jumpBufferTimer = jumpBufferTime;
+            else jumpBufferTimer = Mathf.Max(0f, jumpBufferTimer - Time.deltaTime);
 
             if (isSprinting) currentStamina = Mathf.Max(0f, currentStamina - 28f * Time.deltaTime);
             else currentStamina = Mathf.Min(maxStamina, currentStamina + 20f * Time.deltaTime);
@@ -249,8 +284,10 @@ namespace TagGame
 
             if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
 
-            if (controller.isGrounded && KeyBindings.WasPressedThisFrame(GameAction.Jump))
+            if (jumpBufferTimer > 0f && coyoteTimer > 0f)
             {
+                jumpBufferTimer = 0f;
+                coyoteTimer = 0f;
                 if (z > 0.1f && TryStartVault()) return;
                 verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
             }
@@ -333,23 +370,34 @@ namespace TagGame
 
             if (cameraTransform != null)
             {
+                landingSquashOffset = Mathf.MoveTowards(landingSquashOffset, 0f, Time.deltaTime * 1.35f);
+                Vector3 shakeOffset = Vector3.zero;
+                if (shakeTimer > 0f && !GameSettings.ReduceMotion)
+                {
+                    shakeTimer -= Time.unscaledDeltaTime;
+                    float falloff = Mathf.Clamp01(shakeTimer / Mathf.Max(0.01f, shakeDuration));
+                    shakeOffset = Random.insideUnitSphere * (shakeIntensity * falloff);
+                    if (shakeTimer <= 0f) shakeIntensity = 0f;
+                }
+
+                Vector3 camBase = baseCamPos - Vector3.up * (GameSettings.ReduceMotion ? 0f : landingSquashOffset) + shakeOffset;
                 if (isRolling)
                 {
                     float t = Mathf.Clamp01(rollTimer / 0.42f);
                     float dip = Mathf.Sin(t * Mathf.PI) * 0.72f;
-                    cameraTransform.localPosition = baseCamPos - Vector3.up * dip;
+                    cameraTransform.localPosition = camBase - Vector3.up * dip;
                 }
                 else if (!GameSettings.ReduceMotion && controlsEnabled && !isVaulting && controller.isGrounded && currentSpeed > 0.5f)
                 {
                     bobTimer += Time.deltaTime * (isSprinting ? 13.5f : 10f);
                     float amp = isSprinting ? 0.08f : 0.045f;
                     Vector3 bobOffset = new Vector3(Mathf.Cos(bobTimer) * amp * 0.6f, Mathf.Sin(bobTimer * 2f) * amp, 0f);
-                    cameraTransform.localPosition = Vector3.Lerp(cameraTransform.localPosition, baseCamPos + bobOffset, 14f * Time.deltaTime);
+                    cameraTransform.localPosition = Vector3.Lerp(cameraTransform.localPosition, camBase + bobOffset, 14f * Time.deltaTime);
                 }
                 else
                 {
                     bobTimer = 0f;
-                    cameraTransform.localPosition = Vector3.Lerp(cameraTransform.localPosition, baseCamPos, 10f * Time.deltaTime);
+                    cameraTransform.localPosition = Vector3.Lerp(cameraTransform.localPosition, camBase, 10f * Time.deltaTime);
                 }
 
                 float rollPitch = isRolling ? (Mathf.Clamp01(rollTimer / 0.42f) * 360f) : 0f;

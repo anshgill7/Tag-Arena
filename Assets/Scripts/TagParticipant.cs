@@ -1,3 +1,4 @@
+using TagGame.Visuals;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -140,6 +141,7 @@ namespace TagGame
             {
                 SetFrozen(false);
                 if (TagAudio.Instance != null) TagAudio.Instance.PlayAbility();
+                GameFeelDirector.Instance.OnRunnerUnfrozen(transform.position);
                 if (GameManager.Instance != null) GameManager.Instance.OnRunnerUnfrozen(this);
             }
         }
@@ -367,6 +369,7 @@ namespace TagGame
             DashCooldown = 7f;
             ApplySpeedMultiplier();
             if (isPlayer && TagAudio.Instance != null) TagAudio.Instance.PlayAbility();
+            GameFeelDirector.Instance.OnFrostDash(transform.position);
         }
 
         public void UseGlobalSonar()
@@ -376,6 +379,7 @@ namespace TagGame
             SonarCooldown = 12f;
             SetAllRunnersBeacons(true);
             if (isPlayer && TagAudio.Instance != null) TagAudio.Instance.PlayAbility();
+            GameFeelDirector.Instance.OnGlobalSonar(transform.position);
         }
 
         public void AttemptCatch()
@@ -383,7 +387,11 @@ namespace TagGame
             if (CurrentRole != PlayerRole.Chaser || !CanCatchOpponentNow) return;
             if (TagAudio.Instance != null) TagAudio.Instance.PlayCatch();
 
-            if (GameManager.Instance.CurrentMode == GameMode.FreezeTag && CatchTarget != null)
+            Vector3 impactPos = CatchTarget != null ? CatchTarget.transform.position : transform.position;
+            bool isFreeze = GameManager.Instance.CurrentMode == GameMode.FreezeTag && CatchTarget != null;
+            GameFeelDirector.Instance.OnTagOrFreezeImpact(impactPos, isFreeze);
+
+            if (isFreeze)
             {
                 GameManager.Instance.OnRunnerFrozen(this, CatchTarget);
                 return;

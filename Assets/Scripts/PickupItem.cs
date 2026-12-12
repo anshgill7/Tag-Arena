@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TagGame.Visuals;
 using UnityEngine;
 
 namespace TagGame
@@ -89,7 +90,23 @@ namespace TagGame
 
             transform.Rotate(Vector3.up, rotateSpeed * Time.deltaTime, Space.World);
             float yOffset = Mathf.Sin(Time.time * bobFrequency + basePosition.x) * bobAmplitude;
-            transform.position = basePosition + Vector3.up * yOffset;
+            Vector3 restPos = basePosition + Vector3.up * yOffset;
+
+            // Stage 6: Gentle coin magnet pull when a Runner runs nearby
+            if (kind == PickupKind.Coin && GameManager.Instance != null && GameManager.Instance.State == GameState.Playing)
+            {
+                TagParticipant runner = GameManager.Instance.PlayerParticipant;
+                if (runner != null && runner.CurrentRole == PlayerRole.Runner && !runner.IsFrozen)
+                {
+                    Vector3 targetPos = runner.transform.position + Vector3.up * 0.9f;
+                    if (Vector3.Distance(transform.position, targetPos) < 3.2f)
+                    {
+                        transform.position = Vector3.MoveTowards(transform.position, targetPos, 12f * Time.deltaTime);
+                        return;
+                    }
+                }
+            }
+            transform.position = Vector3.Lerp(transform.position, restPos, Time.deltaTime * 10f);
         }
 
         private void OnTriggerEnter(Collider other)
@@ -104,6 +121,7 @@ namespace TagGame
             {
                 if (participant.CurrentRole != PlayerRole.Runner) return;
                 GameManager.Instance.OnCoinCollected(participant, coinPoints);
+                GameFeelDirector.Instance.OnCoinPickedUp(transform.position, participant.IsPlayer);
                 Consume();
             }
             else if (kind == PickupKind.ChaserAbility)

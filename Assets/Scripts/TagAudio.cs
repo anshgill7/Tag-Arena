@@ -34,6 +34,14 @@ namespace TagGame
         }
 
         public void PlayCoin() { Play(coinClip); }
+        public void PlayCoinCombo(int comboCount)
+        {
+            if (coinClip == null || sfxSource == null) return;
+            float prevPitch = sfxSource.pitch;
+            sfxSource.pitch = Mathf.Clamp(1f + (comboCount - 1) * 0.065f, 1f, 1.48f);
+            sfxSource.PlayOneShot(coinClip);
+            sfxSource.pitch = prevPitch;
+        }
         public void PlayAbility() { Play(abilityClip); }
         public void PlayTrap() { Play(trapClip); }
         public void PlayCatch() { Play(catchClip); }
