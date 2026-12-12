@@ -1,4 +1,5 @@
 using System;
+using TagGame.Visuals;
 using UnityEngine;
 
 namespace TagGame
@@ -96,12 +97,14 @@ namespace TagGame
             currentMap = mapId;
             if (maps == null || maps.Length == 0) return;
 
+            GameObject activeRoot = null;
             for (int i = 0; i < maps.Length; i++)
             {
                 bool active = (maps[i].mapId == mapId);
                 if (maps[i].mapRoot != null) maps[i].mapRoot.SetActive(active);
                 if (active)
                 {
+                    activeRoot = maps[i].mapRoot;
                     CurrentRunnerSpawn = maps[i].runnerSpawn;
                     CurrentChaserSpawn = maps[i].chaserSpawn;
                 }
@@ -109,6 +112,10 @@ namespace TagGame
 
             Physics.SyncTransforms();
             ApplyMapAtmosphere(mapId);
+
+            ArenaVisualDirector visuals = GetComponent<ArenaVisualDirector>();
+            if (visuals == null) visuals = gameObject.AddComponent<ArenaVisualDirector>();
+            visuals.ApplyMapVisuals(mapId, activeRoot);
 
             if (GameManager.Instance != null)
             {

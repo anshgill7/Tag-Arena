@@ -84,7 +84,14 @@ namespace TagGame
             postProcessVolume.profile = profile;
 
             Bloom bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(0.85f);
+            bloom.threshold.Override(0.92f);
+            bloom.intensity.Override(0.55f);
+            bloom.scatter.Override(0.65f);
+
+            ColorAdjustments colorAdj = profile.Add<ColorAdjustments>(true);
+            colorAdj.postExposure.Override(0.28f);
+            colorAdj.contrast.Override(8f);
+            colorAdj.saturation.Override(12f);
             bloom.intensity.Override(0.65f);
             bloom.scatter.Override(0.65f);
 

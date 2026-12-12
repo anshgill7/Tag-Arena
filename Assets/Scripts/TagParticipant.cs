@@ -15,6 +15,8 @@ namespace TagGame
         private FirstPersonController fpsController;
         private TagBotAI botAI;
         private Renderer[] bodyRenderers;
+        private Renderer roleHaloRenderer;
+        private Material roleHaloMat;
 
         public bool IsPlayer => isPlayer;
         public PlayerRole CurrentRole { get; private set; }
@@ -78,12 +80,48 @@ namespace TagGame
                 for (int i = 0; i < bodyRenderers.Length; i++)
                 {
                     Renderer r = bodyRenderers[i];
-                    if (r != null && r.gameObject != trackerBeacon && r.gameObject != iceBlockVisual)
+                    if (r != null && r.gameObject != trackerBeacon && r.gameObject != iceBlockVisual && r != roleHaloRenderer)
                         r.sharedMaterial = roleMaterial;
                 }
             }
+            if (!isPlayer) UpdateRoleOverheadMarker(role);
             SetTrackerBeaconVisible(false);
             if (botAI != null) botAI.OnRoleAssigned(role);
+        }
+
+        private void UpdateRoleOverheadMarker(PlayerRole role)
+        {
+            if (roleHaloRenderer == null)
+            {
+                GameObject marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                marker.name = "RoleOverheadMarker";
+                Destroy(marker.GetComponent<Collider>());
+                marker.transform.SetParent(transform, false);
+                marker.transform.localPosition = new Vector3(0f, 2.25f, 0f);
+                marker.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
+                marker.transform.localScale = new Vector3(0.28f, 0.28f, 0.28f);
+                roleHaloRenderer = marker.GetComponent<Renderer>();
+                roleHaloRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                roleHaloRenderer.receiveShadows = false;
+
+                Shader sh = Shader.Find("Universal Render Pipeline/Lit");
+                if (sh == null) sh = Shader.Find("Standard");
+                roleHaloMat = new Material(sh);
+                roleHaloRenderer.sharedMaterial = roleHaloMat;
+            }
+
+            if (roleHaloMat != null)
+            {
+                Color c = role == PlayerRole.Chaser
+                    ? new Color(0.85f, 0.09f, 0.09f)
+                    : new Color(0.14f, 0.56f, 0.85f);
+                if (roleHaloMat.HasProperty("_BaseColor")) roleHaloMat.SetColor("_BaseColor", c);
+                if (roleHaloMat.HasProperty("_EmissionColor"))
+                {
+                    roleHaloMat.EnableKeyword("_EMISSION");
+                    roleHaloMat.SetColor("_EmissionColor", c * 0.85f);
+                }
+            }
         }
 
         public void SetFrozen(bool frozen)
