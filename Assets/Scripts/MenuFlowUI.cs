@@ -110,6 +110,20 @@ namespace TagGame
         private InputField onlineJoinCodeInput;
         private Text onlineJoinErrorText;
         private Button onlineJoinSubmitBtn;
+        private RectTransform onlineJoinSpinnerRt;
+        private GameObject onlineJoinSpinnerObj;
+
+        private struct LobbyPlayerSlot
+        {
+            public GameObject root;
+            public Image avatarCircle;
+            public Text nameText;
+            public Image crownIcon;
+            public Image readyIcon;
+            public Text pingText;
+            public float popTimer;
+            public bool wasActive;
+        }
 
         private GameObject onlineLobbyPanel;
         private Text lobbyTitleText;
@@ -117,7 +131,7 @@ namespace TagGame
         private Text copyCodeBtnText;
         private Text lobbyConfigSummaryText;
         private Text lobbyPlayerCountText;
-        private Text lobbyRosterText;
+        private readonly LobbyPlayerSlot[] lobbyPlayerSlots = new LobbyPlayerSlot[12];
         private Text lobbyActionStatusText;
         private Button lobbyPrimaryActionBtn;
         private Text lobbyPrimaryActionBtnText;
@@ -265,6 +279,16 @@ namespace TagGame
                         settingsStatusText.text = "Rebind cancelled.";
                 }
                 return;
+            }
+
+            if (currentScreen == MenuScreen.OnlineJoinRoom && onlineJoinSpinnerObj != null)
+            {
+                bool connecting = NetworkMatchManager.Instance != null && NetworkMatchManager.Instance.IsConnecting;
+                onlineJoinSpinnerObj.SetActive(connecting);
+                if (connecting && onlineJoinSpinnerRt != null && !UITheme.Current.reduceMotion)
+                {
+                    onlineJoinSpinnerRt.Rotate(0f, 0f, -240f * Time.unscaledDeltaTime);
+                }
             }
 
             if (currentScreen == MenuScreen.OnlineLobby)
@@ -1736,8 +1760,62 @@ namespace TagGame
             ShowScreen(MenuScreen.OnlineModeSelect, pushHistory: false);
         }
 
+        private static readonly Color[] LobbyAvatarPalette =
+        {
+            new Color(0.14f, 0.88f, 1.00f),
+            new Color(0.20f, 0.86f, 0.54f),
+            new Color(0.62f, 0.48f, 1.00f),
+            new Color(1.00f, 0.72f, 0.22f),
+            new Color(1.00f, 0.36f, 0.34f),
+            new Color(0.24f, 0.68f, 1.00f),
+            new Color(0.98f, 0.42f, 0.82f),
+            new Color(0.22f, 0.92f, 0.84f),
+            new Color(0.95f, 0.86f, 0.30f),
+            new Color(0.55f, 0.90f, 0.32f),
+            new Color(1.00f, 0.54f, 0.26f),
+            new Color(0.76f, 0.62f, 1.00f)
+        };
+
+        private static string FormatSpacedRoomCode(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return "S Y N C I N G";
+            if (raw.Contains(".")) return raw; // Keep IP addresses compact
+            System.Text.StringBuilder sb = new System.Text.StringBuilder(raw.Length * 2);
+            for (int i = 0; i < raw.Length; i++)
+            {
+                if (i > 0) sb.Append(' ');
+                sb.Append(raw[i]);
+            }
+            return sb.ToString();
+        }
+
+        private string GetAnimatedDots()
+        {
+            int count = ((int)(Time.unscaledTime * 2.4f) % 3) + 1;
+            return new string('.', count);
+        }
+
+        private string GetPlayerPingLabel(NetworkPlayerSync player)
+        {
+            if (player == null || Unity.Netcode.NetworkManager.Singleton == null) return "";
+            if (player.OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId) return "HOST";
+            var transport = Unity.Netcode.NetworkManager.Singleton.GetComponent<Unity.Netcode.Transports.UTP.UnityTransport>();
+            if (transport != null && Unity.Netcode.NetworkManager.Singleton.IsServer)
+            {
+                ulong rtt = transport.GetCurrentRtt(player.OwnerClientId);
+                return rtt > 0 ? $"{rtt} ms" : "<1 ms";
+            }
+            if (transport != null && player.IsOwner)
+            {
+                ulong rtt = transport.GetCurrentRtt(Unity.Netcode.NetworkManager.ServerClientId);
+                return rtt > 0 ? $"{rtt} ms" : "<1 ms";
+            }
+            return "ONLINE";
+        }
+
         private void RefreshOnlineLobbyUI()
         {
+            UITheme theme = UITheme.Current;
             NetworkPlayerSync host = NetworkPlayerSync.HostInstance;
             NetworkPlayerSync local = NetworkPlayerSync.LocalInstance;
             bool isHost = Unity.Netcode.NetworkManager.Singleton != null && Unity.Netcode.NetworkManager.Singleton.IsServer;
@@ -1760,18 +1838,14 @@ namespace TagGame
 
             string code = NetworkMatchManager.Instance != null ? NetworkMatchManager.Instance.CurrentJoinCode : "";
             if (string.IsNullOrEmpty(code) && host != null) code = host.SyncedJoinCode;
-            if (lobbyCodeText != null) lobbyCodeText.text = string.IsNullOrEmpty(code) ? "SYNCING..." : code;
+            if (lobbyCodeText != null) lobbyCodeText.text = FormatSpacedRoomCode(code);
 
             if (lobbyConfigSummaryText != null)
             {
                 if (mode == GameMode.FreezeTag)
-                {
                     lobbyConfigSummaryText.text = $"MAP: {GetMapDisplayName(map).ToUpperInvariant()}  •  NO TIME LIMIT  •  {chasers} CHASER / {runners} RUNNER";
-                }
                 else
-                {
                     lobbyConfigSummaryText.text = $"MAP: {GetMapDisplayName(map).ToUpperInvariant()}  •  TIME: {timeSec / 60} MIN  •  RANDOM ROLES";
-                }
             }
 
             if (lobbyPlayerCountText != null)
@@ -1787,22 +1861,60 @@ namespace TagGame
                 lobbyCycleMapBtnRt.anchorMin = lobbyCycleMapBtnRt.anchorMax = new Vector2(x, 0.5f);
             }
 
-            if (lobbyRosterText != null)
+            // Update 12 animated player cards
+            for (int i = 0; i < lobbyPlayerSlots.Length; i++)
             {
-                string roster = "";
-                for (int i = 0; i < NetworkPlayerSync.AllPlayers.Count; i++)
+                LobbyPlayerSlot slot = lobbyPlayerSlots[i];
+                if (slot.root == null) continue;
+
+                bool occupied = i < joined && NetworkPlayerSync.AllPlayers[i] != null;
+                slot.root.SetActive(occupied);
+
+                if (occupied)
                 {
                     NetworkPlayerSync p = NetworkPlayerSync.AllPlayers[i];
-                    if (p == null) continue;
-                    string youTag = p.IsOwner ? " (YOU)" : "";
-                    string readyTag = mode == GameMode.Classic1v1
-                        ? (p.IsReady ? "   [READY]" : "   [NOT READY]")
-                        : "";
-                    roster += $"•  {p.DisplayName}{youTag}{readyTag}\n";
+                    if (!slot.wasActive)
+                    {
+                        slot.popTimer = 0.22f;
+                        slot.wasActive = true;
+                    }
+                    if (slot.popTimer > 0f && !theme.reduceMotion)
+                    {
+                        slot.popTimer = Mathf.Max(0f, slot.popTimer - Time.unscaledDeltaTime);
+                        float t = 1f - (slot.popTimer / 0.22f);
+                        float sc = Mathf.Lerp(0.86f, 1f, 1f - Mathf.Pow(1f - t, 3f));
+                        slot.root.transform.localScale = new Vector3(sc, sc, 1f);
+                    }
+                    else
+                    {
+                        slot.root.transform.localScale = Vector3.one;
+                    }
+
+                    bool pIsHost = p.OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId;
+                    if (slot.avatarCircle != null)
+                        slot.avatarCircle.color = LobbyAvatarPalette[i % LobbyAvatarPalette.Length];
+                    if (slot.nameText != null)
+                        slot.nameText.text = p.IsOwner ? $"{p.DisplayName} (YOU)" : p.DisplayName;
+                    if (slot.crownIcon != null)
+                        slot.crownIcon.gameObject.SetActive(pIsHost);
+                    if (slot.readyIcon != null)
+                    {
+                        bool showReady = mode == GameMode.Classic1v1;
+                        slot.readyIcon.gameObject.SetActive(showReady);
+                        if (showReady)
+                            slot.readyIcon.color = p.IsReady ? theme.success : new Color(0.35f, 0.40f, 0.50f, 0.45f);
+                    }
+                    if (slot.pingText != null)
+                        slot.pingText.text = GetPlayerPingLabel(p);
                 }
-                if (string.IsNullOrEmpty(roster)) roster = "Connecting to lobby...";
-                lobbyRosterText.text = roster.TrimEnd('\n');
+                else
+                {
+                    slot.wasActive = false;
+                }
+                lobbyPlayerSlots[i] = slot;
             }
+
+            string dots = GetAnimatedDots();
 
             if (lobbyPrimaryActionBtn != null && lobbyPrimaryActionBtnText != null && lobbyPrimaryActionBtnBg != null)
             {
@@ -1812,16 +1924,18 @@ namespace TagGame
                     bool canReady = joined == 2;
                     bool myReady = local != null && local.IsReady;
                     lobbyPrimaryActionBtn.interactable = canReady;
-                    lobbyPrimaryActionBtnText.text = myReady ? "READY ✓  (CLICK TO UNREADY)" : "PRESS READY";
+                    lobbyPrimaryActionBtnText.text = !canReady
+                        ? "WAITING FOR PLAYER 2"
+                        : (myReady ? "READY ✓  (CLICK TO UNREADY)" : "PRESS READY");
                     lobbyPrimaryActionBtnBg.color = !canReady
-                        ? new Color(0.22f, 0.25f, 0.32f)
-                        : (myReady ? new Color(0.14f, 0.52f, 0.36f) : new Color(0.12f, 0.68f, 0.44f));
+                        ? theme.disabledTint
+                        : (myReady ? new Color(0.10f, 0.46f, 0.34f) : theme.GetButtonFill(UIButtonVariant.Success));
 
                     if (lobbyActionStatusText != null)
                     {
                         lobbyActionStatusText.text = joined < 2
-                            ? "Waiting for Player 2 to join..."
-                            : "Both players must press Ready. Roles are assigned randomly!";
+                            ? $"Waiting for Player 2 to join{dots}"
+                            : "Both players must press Ready — roles are assigned randomly!";
                     }
                 }
                 else
@@ -1830,20 +1944,22 @@ namespace TagGame
                     {
                         lobbyPrimaryActionBtn.gameObject.SetActive(true);
                         bool exactMatch = joined == targetTotal;
+                        int needed = targetTotal - joined;
                         lobbyPrimaryActionBtn.interactable = exactMatch;
-                        lobbyPrimaryActionBtnText.text = "START MATCH";
+                        lobbyPrimaryActionBtnText.text = exactMatch
+                            ? "START MATCH"
+                            : (needed > 0 ? $"NEED {needed} MORE PLAYER{(needed == 1 ? "" : "S")}" : "TOO MANY PLAYERS");
                         lobbyPrimaryActionBtnBg.color = exactMatch
-                            ? new Color(0.42f, 0.28f, 0.82f)
-                            : new Color(0.22f, 0.25f, 0.32f);
+                            ? theme.GetButtonFill(UIButtonVariant.Freeze)
+                            : theme.disabledTint;
 
                         if (lobbyActionStatusText != null)
                         {
-                            int needed = targetTotal - joined;
                             lobbyActionStatusText.text = exactMatch
-                                ? $"All {targetTotal} players joined! Press Start to assign random roles."
+                                ? $"All {targetTotal} players joined! Press Start Match to reveal roles."
                                 : (needed > 0
-                                    ? $"Waiting for {needed} more player(s) to match {chasers} Chaser + {runners} Runner."
-                                    : $"Too many players ({joined}/{targetTotal}) — adjust counts or wait.");
+                                    ? $"Waiting for {needed} more player{(needed == 1 ? "" : "s")}{dots}"
+                                    : $"Room has {joined}/{targetTotal} players — wait for someone to leave.");
                         }
                     }
                     else
@@ -1852,8 +1968,8 @@ namespace TagGame
                         if (lobbyActionStatusText != null)
                         {
                             lobbyActionStatusText.text = joined == targetTotal
-                                ? "Room is ready! Waiting for Host to start the match..."
-                                : $"Waiting for players ({joined}/{targetTotal}) and Host to start...";
+                                ? $"Room ready! Waiting for Host to start{dots}"
+                                : $"Waiting for players ({joined}/{targetTotal}){dots}";
                         }
                     }
                 }
@@ -2064,106 +2180,170 @@ namespace TagGame
 
         private void BuildOnlineJoinScreen()
         {
-            onlineJoinPanel = CreateFullScreenContainer("OnlineJoinPanel", rootPanel.transform, new Color(0.02f, 0.04f, 0.08f, 0.52f));
+            UITheme theme = UITheme.Current;
+            onlineJoinPanel = CreateFullScreenContainer("OnlineJoinPanel", rootPanel.transform, theme.backdrop);
 
             GameObject card = CreateCard("JoinRoomCard", onlineJoinPanel.transform,
-                new Vector2(0.5f, 0.5f), new Vector2(700f, 460f),
-                new Color(0.04f, 0.06f, 0.11f, 0.94f), new Color(0.22f, 0.68f, 1f, 0.55f));
-            CreateAccentBar("TopBar", card.transform, new Vector2(0.5f, 0.993f), new Vector2(700f, 6f), new Color(0.22f, 0.68f, 1f));
+                new Vector2(0.5f, 0.5f), new Vector2(720f, 480f),
+                theme.surface, theme.primary);
+            CreateAccentBar("TopBar", card.transform, new Vector2(0.5f, 0.993f), new Vector2(680f, 5f), theme.primary);
 
-            onlineJoinHeaderText = CreateText("JoinHeader", card.transform, "JOIN ROOM", 36, FontStyle.Bold, Color.white,
-                new Vector2(0.5f, 0.85f), new Vector2(620f, 48f));
-            CreateText("JoinPrompt", card.transform, "Enter the host's Room Code (or LAN IP such as 127.0.0.1)", 17, FontStyle.Normal,
-                new Color(0.74f, 0.84f, 0.95f), new Vector2(0.5f, 0.74f), new Vector2(620f, 28f));
+            onlineJoinHeaderText = CreateText("JoinHeader", card.transform, "JOIN ROOM", 36, FontStyle.Bold, theme.textPrimary,
+                new Vector2(0.5f, 0.86f), new Vector2(620f, 48f));
+            CreateText("JoinPrompt", card.transform, "Enter the host's Room Code to join the lobby", 17, FontStyle.Normal,
+                theme.textMuted, new Vector2(0.5f, 0.75f), new Vector2(620f, 28f));
 
             onlineJoinCodeInput = CreateInputField("JoinCodeInput", card.transform, "ENTER ROOM CODE",
-                new Vector2(0.5f, 0.56f), new Vector2(480f, 60f));
+                new Vector2(0.5f, 0.57f), new Vector2(480f, 62f));
+
+            // Rotating cyber loading spinner shown while connecting
+            onlineJoinSpinnerObj = new GameObject("JoinSpinner");
+            onlineJoinSpinnerObj.transform.SetParent(card.transform, false);
+            Image spinImg = UIKit.CreateIcon("SpinnerIcon", onlineJoinSpinnerObj.transform, UIIconId.Sonar,
+                new Vector2(0.5f, 0.5f), new Vector2(30f, 30f), theme.primary);
+            onlineJoinSpinnerRt = spinImg.GetComponent<RectTransform>();
+            RectTransform spContainerRt = onlineJoinSpinnerObj.AddComponent<RectTransform>();
+            spContainerRt.anchorMin = spContainerRt.anchorMax = new Vector2(0.89f, 0.57f);
+            spContainerRt.sizeDelta = new Vector2(36f, 36f);
+            onlineJoinSpinnerObj.SetActive(false);
 
             onlineJoinErrorText = CreateText("JoinErrorText", card.transform, "", 17, FontStyle.Bold,
-                new Color(1f, 0.42f, 0.42f), new Vector2(0.5f, 0.40f), new Vector2(620f, 52f));
+                theme.danger, new Vector2(0.5f, 0.40f), new Vector2(620f, 52f));
 
-            Button backBtn = CreateButton("JoinBackBtn", card.transform, "← BACK", 20,
-                new Vector2(0.30f, 0.16f), new Vector2(210f, 54f), new Color(0.18f, 0.22f, 0.30f));
+            Button backBtn = CreateButtonWithIcon("JoinBackBtn", card.transform, "BACK", 19, UIIconId.Back,
+                new Vector2(0.30f, 0.16f), new Vector2(210f, 54f), theme.surfaceRaised);
             backBtn.onClick.AddListener(GoBack);
 
-            onlineJoinSubmitBtn = CreateButton("JoinSubmitBtn", card.transform, "JOIN ROOM", 22,
-                new Vector2(0.70f, 0.16f), new Vector2(240f, 54f), new Color(0.16f, 0.54f, 0.84f));
+            onlineJoinSubmitBtn = CreateButtonWithIcon("JoinSubmitBtn", card.transform, "JOIN ROOM", 21, UIIconId.Play,
+                new Vector2(0.70f, 0.16f), new Vector2(250f, 54f), theme.GetButtonFill(UIButtonVariant.Primary));
             onlineJoinSubmitBtn.onClick.AddListener(OnClickSubmitJoinRoom);
+
+            MenuScreenAnimator anim = onlineJoinPanel.AddComponent<MenuScreenAnimator>();
+            anim.Configure(card.GetComponent<RectTransform>(), onlineJoinCodeInput.gameObject);
         }
 
         private void BuildOnlineLobbyScreen()
         {
-            onlineLobbyPanel = CreateFullScreenContainer("OnlineLobbyPanel", rootPanel.transform, new Color(0.02f, 0.04f, 0.08f, 0.50f));
+            UITheme theme = UITheme.Current;
+            onlineLobbyPanel = CreateFullScreenContainer("OnlineLobbyPanel", rootPanel.transform, theme.backdrop);
 
             GameObject card = CreateCard("OnlineLobbyCard", onlineLobbyPanel.transform,
-                new Vector2(0.5f, 0.5f), new Vector2(860f, 720f),
-                new Color(0.04f, 0.06f, 0.11f, 0.93f), new Color(0.52f, 0.44f, 1f, 0.55f));
-            CreateAccentBar("TopBar", card.transform, new Vector2(0.5f, 0.995f), new Vector2(860f, 6f), new Color(0.52f, 0.44f, 1f));
+                new Vector2(0.5f, 0.5f), new Vector2(920f, 770f),
+                theme.surface, theme.freezeAccent);
+            CreateAccentBar("TopBar", card.transform, new Vector2(0.5f, 0.995f), new Vector2(880f, 5f), theme.freezeAccent);
 
-            lobbyTitleText = CreateText("LobbyTitle", card.transform, "ONLINE LOBBY", 34, FontStyle.Bold, Color.white,
-                new Vector2(0.5f, 0.925f), new Vector2(760f, 46f));
+            lobbyTitleText = CreateText("LobbyTitle", card.transform, "ONLINE LOBBY", 34, FontStyle.Bold, theme.textPrimary,
+                new Vector2(0.5f, 0.93f), new Vector2(760f, 44f));
 
-            // Room Code Banner + Copy/Share Button
+            // Room Code Banner with large spaced characters + Copy/Share icon button
             GameObject codeBox = CreateCard("RoomCodeBox", card.transform,
-                new Vector2(0.5f, 0.81f), new Vector2(760f, 84f),
-                new Color(0.07f, 0.11f, 0.18f, 0.98f), new Color(0.18f, 0.85f, 1f, 0.45f));
+                new Vector2(0.5f, 0.825f), new Vector2(820f, 84f),
+                theme.surfaceRaised, theme.primary);
 
-            Text codeLbl = CreateText("CodeLbl", codeBox.transform, "ROOM CODE:", 18, FontStyle.Bold,
-                new Color(0.68f, 0.88f, 1f), new Vector2(0.16f, 0.5f), new Vector2(180f, 36f));
+            Text codeLbl = CreateText("CodeLbl", codeBox.transform, "ROOM CODE", 16, FontStyle.Bold,
+                theme.textMuted, new Vector2(0.13f, 0.5f), new Vector2(150f, 36f));
             codeLbl.alignment = TextAnchor.MiddleLeft;
 
-            lobbyCodeText = CreateText("CodeVal", codeBox.transform, "------", 34, FontStyle.Bold,
-                new Color(1f, 0.88f, 0.35f), new Vector2(0.46f, 0.5f), new Vector2(280f, 48f));
+            lobbyCodeText = CreateText("CodeVal", codeBox.transform, "- - - - - -", 34, FontStyle.Bold,
+                theme.warning, new Vector2(0.46f, 0.5f), new Vector2(360f, 48f));
 
-            Button copyBtn = CreateButton("CopyCodeBtn", codeBox.transform, "COPY / SHARE", 17,
-                new Vector2(0.82f, 0.5f), new Vector2(200f, 48f), new Color(0.16f, 0.52f, 0.82f));
+            Button copyBtn = CreateButtonWithIcon("CopyCodeBtn", codeBox.transform, "COPY / SHARE", 16, UIIconId.Copy,
+                new Vector2(0.835f, 0.5f), new Vector2(224f, 48f), theme.GetButtonFill(UIButtonVariant.Primary));
             copyCodeBtnText = copyBtn.GetComponentInChildren<Text>();
             copyBtn.onClick.AddListener(OnClickCopyRoomCode);
 
             // Config Summary + Host quick-tweak buttons
-            lobbyConfigSummaryText = CreateText("LobbyConfigSummary", card.transform, "", 18, FontStyle.Bold,
-                new Color(0.75f, 0.90f, 1f), new Vector2(0.5f, 0.71f), new Vector2(780f, 30f));
+            lobbyConfigSummaryText = CreateText("LobbyConfigSummary", card.transform, "", 17, FontStyle.Bold,
+                theme.primary, new Vector2(0.5f, 0.725f), new Vector2(820f, 28f));
 
             lobbyHostControlsRow = new GameObject("LobbyHostControlsRow");
             lobbyHostControlsRow.transform.SetParent(card.transform, false);
             RectTransform rowRt = lobbyHostControlsRow.AddComponent<RectTransform>();
-            rowRt.anchorMin = rowRt.anchorMax = new Vector2(0.5f, 0.645f);
+            rowRt.anchorMin = rowRt.anchorMax = new Vector2(0.5f, 0.665f);
             rowRt.sizeDelta = new Vector2(540f, 42f);
 
-            Button cycleMapBtn = CreateButton("LobbyCycleMapBtn", lobbyHostControlsRow.transform, "CHANGE MAP", 16,
-                new Vector2(0.26f, 0.5f), new Vector2(220f, 38f), new Color(0.18f, 0.24f, 0.36f));
+            Button cycleMapBtn = CreateButtonWithIcon("LobbyCycleMapBtn", lobbyHostControlsRow.transform, "CHANGE MAP", 15, UIIconId.Map,
+                new Vector2(0.26f, 0.5f), new Vector2(230f, 38f), theme.surfaceRaised);
             lobbyCycleMapBtnRt = cycleMapBtn.GetComponent<RectTransform>();
             cycleMapBtn.onClick.AddListener(OnClickLobbyCycleMap);
 
-            Button cycleTimeBtn = CreateButton("LobbyCycleTimeBtn", lobbyHostControlsRow.transform, "CHANGE TIME", 16,
-                new Vector2(0.74f, 0.5f), new Vector2(220f, 38f), new Color(0.18f, 0.24f, 0.36f));
+            Button cycleTimeBtn = CreateButtonWithIcon("LobbyCycleTimeBtn", lobbyHostControlsRow.transform, "CHANGE TIME", 15, UIIconId.Clock,
+                new Vector2(0.74f, 0.5f), new Vector2(230f, 38f), theme.surfaceRaised);
             lobbyCycleTimeBtnObj = cycleTimeBtn.gameObject;
             cycleTimeBtn.onClick.AddListener(OnClickLobbyCycleTime);
 
-            // Player Roster Box
+            // Player Cards Grid (2 columns × 6 rows = up to 12 players)
             GameObject rosterBox = CreateCard("RosterBox", card.transform,
-                new Vector2(0.5f, 0.43f), new Vector2(760f, 235f),
-                new Color(0.06f, 0.09f, 0.15f, 0.96f), new Color(0.35f, 0.75f, 1f, 0.30f));
+                new Vector2(0.5f, 0.43f), new Vector2(820f, 285f),
+                new Color(0.05f, 0.08f, 0.14f, 0.96f), theme.borderGlow);
 
-            lobbyPlayerCountText = CreateText("LobbyPlayerCount", rosterBox.transform, "PLAYERS IN ROOM: 1 / 2", 18, FontStyle.Bold,
-                new Color(0.45f, 0.95f, 0.78f), new Vector2(0.5f, 0.88f), new Vector2(700f, 28f));
+            lobbyPlayerCountText = CreateText("LobbyPlayerCount", rosterBox.transform, "PLAYERS IN ROOM: 1 / 2", 16, FontStyle.Bold,
+                theme.success, new Vector2(0.5f, 0.91f), new Vector2(760f, 26f));
 
-            lobbyRosterText = CreateText("LobbyRosterText", rosterBox.transform, "", 19, FontStyle.Normal,
-                Color.white, new Vector2(0.5f, 0.44f), new Vector2(700f, 165f));
-            lobbyRosterText.alignment = TextAnchor.UpperLeft;
+            for (int i = 0; i < 12; i++)
+            {
+                bool leftCol = i < 6;
+                int row = leftCol ? i : (i - 6);
+                float colX = leftCol ? 0.26f : 0.74f;
+                float rowY = 0.775f - row * 0.135f;
+
+                GameObject slotCard = CreateCard("PlayerSlot_" + i, rosterBox.transform,
+                    new Vector2(colX, rowY), new Vector2(368f, 34f),
+                    theme.surfaceRaised, new Color(1f, 1f, 1f, 0.14f));
+
+                GameObject avObj = new GameObject("Avatar");
+                avObj.transform.SetParent(slotCard.transform, false);
+                Image avImg = avObj.AddComponent<Image>();
+                avImg.sprite = UISpriteFactory.Circle;
+                avImg.color = LobbyAvatarPalette[i % LobbyAvatarPalette.Length];
+                avImg.raycastTarget = false;
+                RectTransform avRt = avObj.GetComponent<RectTransform>();
+                avRt.anchorMin = avRt.anchorMax = new Vector2(0.075f, 0.5f);
+                avRt.sizeDelta = new Vector2(20f, 20f);
+
+                Text nameTxt = CreateText("Name", slotCard.transform, "Player", 15, FontStyle.Bold,
+                    theme.textPrimary, new Vector2(0.43f, 0.5f), new Vector2(190f, 26f));
+                nameTxt.alignment = TextAnchor.MiddleLeft;
+
+                Image crown = UIKit.CreateIcon("Crown", slotCard.transform, UIIconId.Crown,
+                    new Vector2(0.69f, 0.5f), new Vector2(18f, 18f), theme.warning);
+                crown.gameObject.SetActive(false);
+
+                Image ready = UIKit.CreateIcon("Ready", slotCard.transform, UIIconId.ReadyCheck,
+                    new Vector2(0.77f, 0.5f), new Vector2(18f, 18f), theme.success);
+                ready.gameObject.SetActive(false);
+
+                Text pingTxt = CreateText("Ping", slotCard.transform, "", 12, FontStyle.Bold,
+                    theme.textMuted, new Vector2(0.90f, 0.5f), new Vector2(64f, 22f));
+                pingTxt.alignment = TextAnchor.MiddleRight;
+
+                slotCard.SetActive(false);
+                lobbyPlayerSlots[i] = new LobbyPlayerSlot
+                {
+                    root = slotCard,
+                    avatarCircle = avImg,
+                    nameText = nameTxt,
+                    crownIcon = crown,
+                    readyIcon = ready,
+                    pingText = pingTxt
+                };
+            }
 
             lobbyActionStatusText = CreateText("LobbyActionStatus", card.transform, "", 17, FontStyle.Bold,
-                new Color(1f, 0.86f, 0.38f), new Vector2(0.5f, 0.215f), new Vector2(780f, 32f));
+                theme.warning, new Vector2(0.5f, 0.195f), new Vector2(820f, 30f));
 
-            lobbyPrimaryActionBtn = CreateButton("LobbyPrimaryActionBtn", card.transform, "PRESS READY", 22,
-                new Vector2(0.67f, 0.115f), new Vector2(360f, 58f), new Color(0.12f, 0.68f, 0.44f));
+            lobbyPrimaryActionBtn = CreateButton("LobbyPrimaryActionBtn", card.transform, "PRESS READY", 20,
+                new Vector2(0.67f, 0.10f), new Vector2(390f, 56f), theme.GetButtonFill(UIButtonVariant.Success));
             lobbyPrimaryActionBtnText = lobbyPrimaryActionBtn.GetComponentInChildren<Text>();
             lobbyPrimaryActionBtnBg = lobbyPrimaryActionBtn.GetComponent<Image>();
             lobbyPrimaryActionBtn.onClick.AddListener(OnClickLobbyPrimaryAction);
 
-            Button leaveBtn = CreateButton("LobbyLeaveBtn", card.transform, "← LEAVE LOBBY", 19,
-                new Vector2(0.24f, 0.115f), new Vector2(240f, 58f), new Color(0.54f, 0.18f, 0.22f));
+            Button leaveBtn = CreateButtonWithIcon("LobbyLeaveBtn", card.transform, "LEAVE LOBBY", 18, UIIconId.Back,
+                new Vector2(0.23f, 0.10f), new Vector2(240f, 56f), theme.GetButtonFill(UIButtonVariant.Danger));
             leaveBtn.onClick.AddListener(LeaveOnlineLobby);
+
+            MenuScreenAnimator anim = onlineLobbyPanel.AddComponent<MenuScreenAnimator>();
+            anim.Configure(card.GetComponent<RectTransform>(), copyBtn.gameObject);
         }
 
         private InputField CreateInputField(string objName, Transform parent, string placeholderStr, Vector2 anchor, Vector2 size)

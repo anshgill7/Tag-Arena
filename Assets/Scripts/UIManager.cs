@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TagGame.UI;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -35,6 +36,7 @@ namespace TagGame
 
         private bool startAsRunner = true;
         private MenuFlowUI menuFlowUI;
+        private OnlineRoleRevealUI roleRevealUI;
         private GameObject onlineOverlayPanel;
         private Slider onlineSensSlider;
         private Text onlineSensValueText;
@@ -178,6 +180,16 @@ namespace TagGame
             return menuFlowUI;
         }
 
+        public void PlayOnlineRoleReveal(PlayerRole localRole)
+        {
+            if (roleRevealUI == null)
+            {
+                roleRevealUI = GetComponent<OnlineRoleRevealUI>();
+                if (roleRevealUI == null) roleRevealUI = gameObject.AddComponent<OnlineRoleRevealUI>();
+            }
+            roleRevealUI.PlayReveal(localRole);
+        }
+
         public void ShowHomeScreen()
         {
             SetPanels(true, false, false, false, false, false);
@@ -283,46 +295,36 @@ namespace TagGame
 
         private void BuildOnlineOverlayMenu()
         {
+            UITheme theme = UITheme.Current;
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
 
-            onlineOverlayPanel = new GameObject("OnlineOverlayMenu");
-            onlineOverlayPanel.transform.SetParent(transform, false);
-            Image bg = onlineOverlayPanel.AddComponent<Image>();
-            bg.color = new Color(0.02f, 0.04f, 0.08f, 0.52f);
-            RectTransform bgRt = onlineOverlayPanel.GetComponent<RectTransform>();
-            bgRt.anchorMin = Vector2.zero;
-            bgRt.anchorMax = Vector2.one;
-            bgRt.offsetMin = bgRt.offsetMax = Vector2.zero;
+            onlineOverlayPanel = UIKit.CreateBackdrop("OnlineOverlayMenu", transform, theme.backdrop);
 
-            GameObject card = new GameObject("OnlineOverlayCard");
-            card.transform.SetParent(onlineOverlayPanel.transform, false);
-            Image cardImg = card.AddComponent<Image>();
-            cardImg.color = new Color(0.05f, 0.07f, 0.12f, 0.94f);
-            Outline outline = card.AddComponent<Outline>();
-            outline.effectColor = new Color(0.52f, 0.44f, 1f, 0.65f);
-            outline.effectDistance = new Vector2(2f, -2f);
-            RectTransform cardRt = card.GetComponent<RectTransform>();
-            cardRt.anchorMin = cardRt.anchorMax = new Vector2(0.5f, 0.5f);
-            cardRt.sizeDelta = new Vector2(620f, 430f);
+            GameObject card = UIKit.CreatePanel("OnlineOverlayCard", onlineOverlayPanel.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(640f, 440f),
+                theme.surface, theme.freezeAccent, withShadow: true, withTopAccent: true);
 
-            MakeRuntimeText(card.transform, font, "ONLINE MENU", 34, Color.white, new Vector2(0.5f, 0.86f), new Vector2(540f, 46f));
-            MakeRuntimeText(card.transform, font, "MATCH IS STILL RUNNING (NO PAUSING ONLINE)", 17,
-                new Color(1f, 0.78f, 0.28f), new Vector2(0.5f, 0.75f), new Vector2(560f, 30f));
+            MakeRuntimeText(card.transform, font, "ONLINE MENU", 34, theme.textPrimary, new Vector2(0.5f, 0.86f), new Vector2(540f, 46f));
+            MakeRuntimeText(card.transform, font, "MATCH IS STILL RUNNING (NO PAUSING ONLINE)", 16,
+                theme.warning, new Vector2(0.5f, 0.75f), new Vector2(580f, 30f));
 
             onlineSensValueText = MakeRuntimeText(card.transform, font, "Mouse Sensitivity: 0.14", 18,
-                new Color(0.75f, 0.88f, 1f), new Vector2(0.5f, 0.61f), new Vector2(460f, 28f));
+                theme.primary, new Vector2(0.5f, 0.61f), new Vector2(460f, 28f));
 
-            // Sensitivity slider
+            // Sensitivity slider (themed pill track + circle handle)
             GameObject sliderObj = new GameObject("OnlineSensSlider");
             sliderObj.transform.SetParent(card.transform, false);
             RectTransform srt = sliderObj.AddComponent<RectTransform>();
             srt.anchorMin = srt.anchorMax = new Vector2(0.5f, 0.51f);
-            srt.sizeDelta = new Vector2(440f, 24f);
+            srt.sizeDelta = new Vector2(460f, 24f);
 
             GameObject sBg = new GameObject("Bg");
             sBg.transform.SetParent(sliderObj.transform, false);
-            sBg.AddComponent<Image>().color = new Color(0.16f, 0.21f, 0.30f, 1f);
+            Image sBgImg = sBg.AddComponent<Image>();
+            sBgImg.sprite = UISpriteFactory.Pill;
+            sBgImg.type = Image.Type.Sliced;
+            sBgImg.color = theme.surfaceRaised;
             RectTransform sBgRt = sBg.GetComponent<RectTransform>();
             sBgRt.anchorMin = new Vector2(0f, 0.25f);
             sBgRt.anchorMax = new Vector2(1f, 0.75f);
@@ -338,7 +340,10 @@ namespace TagGame
 
             GameObject fill = new GameObject("Fill");
             fill.transform.SetParent(fillArea.transform, false);
-            fill.AddComponent<Image>().color = new Color(0.18f, 0.85f, 1f, 1f);
+            Image fillImg = fill.AddComponent<Image>();
+            fillImg.sprite = UISpriteFactory.Pill;
+            fillImg.type = Image.Type.Sliced;
+            fillImg.color = theme.primary;
             RectTransform fRt = fill.GetComponent<RectTransform>();
             fRt.sizeDelta = new Vector2(10f, 0f);
 
@@ -353,9 +358,10 @@ namespace TagGame
             GameObject handle = new GameObject("Handle");
             handle.transform.SetParent(handleArea.transform, false);
             Image hImg = handle.AddComponent<Image>();
-            hImg.color = Color.white;
+            hImg.sprite = UISpriteFactory.Circle;
+            hImg.color = theme.textPrimary;
             RectTransform hRt = handle.GetComponent<RectTransform>();
-            hRt.sizeDelta = new Vector2(20f, 24f);
+            hRt.sizeDelta = new Vector2(22f, 22f);
 
             onlineSensSlider = sliderObj.AddComponent<Slider>();
             onlineSensSlider.fillRect = fRt;
@@ -370,63 +376,66 @@ namespace TagGame
                 if (onlineSensValueText != null) onlineSensValueText.text = $"Mouse Sensitivity: {val:F2}";
             });
 
-            // Return to match button
-            Button resumeBtn = MakeRuntimeButton(card.transform, font, "RETURN TO MATCH", 22,
-                new Vector2(0.5f, 0.31f), new Vector2(400f, 56f), new Color(0.12f, 0.66f, 0.44f));
+            Button resumeBtn = MakeRuntimeButton(card.transform, font, "RETURN TO MATCH", 21,
+                new Vector2(0.5f, 0.31f), new Vector2(420f, 56f), theme.GetButtonFill(UIButtonVariant.Success));
             resumeBtn.onClick.AddListener(OnClickResume);
 
-            // Leave match button
             Button leaveBtn = MakeRuntimeButton(card.transform, font, "LEAVE MATCH (MAIN MENU)", 19,
-                new Vector2(0.5f, 0.14f), new Vector2(400f, 52f), new Color(0.68f, 0.20f, 0.24f));
+                new Vector2(0.5f, 0.14f), new Vector2(420f, 52f), theme.GetButtonFill(UIButtonVariant.Danger));
             leaveBtn.onClick.AddListener(OnClickMainMenu);
         }
 
         private void BuildForfeitPanel()
         {
+            UITheme theme = UITheme.Current;
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
 
-            forfeitPanel = new GameObject("OpponentForfeitedPanel");
-            forfeitPanel.transform.SetParent(transform, false);
-            Image bg = forfeitPanel.AddComponent<Image>();
-            bg.color = new Color(0.02f, 0.04f, 0.08f, 0.88f);
-            RectTransform bgRt = forfeitPanel.GetComponent<RectTransform>();
-            bgRt.anchorMin = Vector2.zero;
-            bgRt.anchorMax = Vector2.one;
-            bgRt.offsetMin = bgRt.offsetMax = Vector2.zero;
+            forfeitPanel = UIKit.CreateBackdrop("OpponentForfeitedPanel", transform, new Color(0.02f, 0.04f, 0.08f, 0.86f));
 
-            GameObject card = new GameObject("ForfeitCard");
-            card.transform.SetParent(forfeitPanel.transform, false);
-            Image cardImg = card.AddComponent<Image>();
-            cardImg.color = new Color(0.05f, 0.08f, 0.14f, 0.98f);
-            Outline outline = card.AddComponent<Outline>();
-            outline.effectColor = new Color(0.22f, 0.90f, 0.55f, 0.70f);
-            outline.effectDistance = new Vector2(2f, -2f);
-            RectTransform cardRt = card.GetComponent<RectTransform>();
-            cardRt.anchorMin = cardRt.anchorMax = new Vector2(0.5f, 0.5f);
-            cardRt.sizeDelta = new Vector2(720f, 400f);
+            GameObject card = UIKit.CreatePanel("ForfeitCard", forfeitPanel.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(740f, 430f),
+                theme.surface, theme.success, withShadow: true, withTopAccent: true);
 
-            MakeRuntimeText(card.transform, font, "OPPONENT FORFEITED", 42,
-                new Color(0.28f, 0.95f, 0.55f), new Vector2(0.5f, 0.78f), new Vector2(640f, 56f));
-            forfeitDetailsText = MakeRuntimeText(card.transform, font, "", 22,
-                Color.white, new Vector2(0.5f, 0.48f), new Vector2(640f, 140f));
+            UIKit.CreateIcon("ForfeitIcon", card.transform, UIIconId.Crown,
+                new Vector2(0.5f, 0.84f), new Vector2(54f, 54f), theme.warning);
+            MakeRuntimeText(card.transform, font, "OPPONENT FORFEITED", 40,
+                theme.success, new Vector2(0.5f, 0.67f), new Vector2(660f, 52f));
+            forfeitDetailsText = MakeRuntimeText(card.transform, font, "", 21,
+                theme.textPrimary, new Vector2(0.5f, 0.43f), new Vector2(640f, 130f));
 
-            Button menuBtn = MakeRuntimeButton(card.transform, font, "MAIN MENU", 24,
-                new Vector2(0.5f, 0.18f), new Vector2(300f, 60f), new Color(0.14f, 0.56f, 0.84f));
+            Button menuBtn = MakeRuntimeButton(card.transform, font, "MAIN MENU", 22,
+                new Vector2(0.5f, 0.16f), new Vector2(300f, 58f), theme.GetButtonFill(UIButtonVariant.Primary));
             menuBtn.onClick.AddListener(OnClickMainMenu);
         }
 
         private Button MakeRuntimeButton(Transform parent, Font font, string label, int fontSize, Vector2 anchor, Vector2 size, Color bgColor)
         {
+            UITheme theme = UITheme.Current;
             GameObject btnObj = new GameObject("Btn_" + label);
             btnObj.transform.SetParent(parent, false);
             Image img = btnObj.AddComponent<Image>();
+            img.sprite = UISpriteFactory.ChamferedPanel;
+            img.type = Image.Type.Sliced;
             img.color = bgColor;
             Button btn = btnObj.AddComponent<Button>();
+
+            GameObject borderObj = new GameObject("GlowBorder");
+            borderObj.transform.SetParent(btnObj.transform, false);
+            Image borderImg = borderObj.AddComponent<Image>();
+            borderImg.sprite = UISpriteFactory.ChamferedBorder;
+            borderImg.type = Image.Type.Sliced;
+            borderImg.color = new Color(theme.primary.r, theme.primary.g, theme.primary.b, 0.36f);
+            borderImg.raycastTarget = false;
+            UIKit.StretchFull(borderObj.GetComponent<RectTransform>());
+
+            UIButtonMotion motion = btnObj.AddComponent<UIButtonMotion>();
+            motion.Configure(btn, borderImg, theme.primary);
+
             RectTransform rt = btnObj.GetComponent<RectTransform>();
             rt.anchorMin = rt.anchorMax = anchor;
             rt.sizeDelta = size;
-            Text t = MakeRuntimeText(btnObj.transform, font, label, fontSize, Color.white, new Vector2(0.5f, 0.5f), size);
+            Text t = MakeRuntimeText(btnObj.transform, font, label, fontSize, theme.textPrimary, new Vector2(0.5f, 0.5f), size);
             t.raycastTarget = false;
             return btn;
         }
@@ -440,6 +449,7 @@ namespace TagGame
                 if (home) flow.ShowInitialOrMainMenu();
                 else flow.HideMenu();
             }
+            if (home && roleRevealUI != null) roleRevealUI.HideImmediate();
             if (readyPanel != null) readyPanel.SetActive(ready);
             if (hudPanel != null) hudPanel.SetActive(hud);
             if (pausePanel != null) pausePanel.SetActive(pause);

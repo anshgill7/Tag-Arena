@@ -360,7 +360,11 @@ namespace TagGame
             }
 
             if (playerFps != null) playerFps.SetControlsEnabled(false);
-            if (uiManager != null) uiManager.ShowHUD();
+            if (uiManager != null)
+            {
+                uiManager.ShowHUD();
+                uiManager.PlayOnlineRoleReveal(localRole);
+            }
         }
 
         public void StartOnlineRound(int roundNum, bool localIsRunner)
