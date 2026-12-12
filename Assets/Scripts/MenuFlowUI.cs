@@ -34,23 +34,41 @@ namespace TagGame
 
         private GameObject startScreenPanel;
         private Text pressAnyKeyText;
+        private Shadow titleGlowShadow;
 
         private GameObject mainMenuPanel;
         private Text recordsStripText;
+        private Text statBestValText, statWinsValText, statFastValText;
 
         private GameObject playSelectPanel;
         private Text playSelectNoticeText;
 
         private GameObject settingsPanel;
+        private int activeSettingsTab;
+        private readonly Image[] settingsTabBgs = new Image[4];
+        private readonly GameObject[] settingsTabPanels = new GameObject[4];
         private Slider settingsSensitivitySlider;
         private Text settingsSensitivityValueText;
+        private UIToggle settingsInvertYToggle;
+        private Slider settingsMasterSlider;
+        private Text settingsMasterValText;
+        private Text settingsResValText;
+        private UIToggle settingsFullscreenToggle;
+        private Slider settingsFovSlider;
+        private Text settingsFovValText;
+        private UIToggle settingsReduceMotionToggle;
         private Text settingsStatusText;
         private readonly Dictionary<GameAction, Text> keybindButtonTexts = new Dictionary<GameAction, Text>();
         private readonly Dictionary<GameAction, Image> keybindButtonImages = new Dictionary<GameAction, Image>();
         private GameAction? waitingRebindAction;
         private bool rebindSkipFrame;
         private GameObject howToPlayPanel;
-        private Text howToPlayBodyText;
+        private int activeHowToTab;
+        private readonly Image[] howToTabBgs = new Image[4];
+        private Text howToCardTitleText;
+        private Text howToCardBodyText;
+        private Image howToCardIcon;
+        private Text howToKeyBadgesText;
         private GameObject quitConfirmOverlay;
         private GameObject roomClosedOverlay;
         private Text roomClosedBodyText;
@@ -60,6 +78,7 @@ namespace TagGame
         private GameObject offlineDifficultyPanel;
         private GameObject offlineRolePanel;
         private Image offlineNeonBtnBg, offlineWarehouseBtnBg, offlineAtriumBtnBg;
+        private Text offlineNeonBestText, offlineWarehouseBestText, offlineAtriumBestText;
         private Image offlineEasyBtnBg, offlineMediumBtnBg, offlineHardBtnBg;
         private Image offlineRunnerBtnBg, offlineChaserBtnBg;
         private Text offlineDiffSummaryText;
@@ -175,6 +194,7 @@ namespace TagGame
 
         public void HideMenu()
         {
+            if (globalTooltip != null) globalTooltip.Hide();
             if (quitConfirmOverlay != null) quitConfirmOverlay.SetActive(false);
             if (roomClosedOverlay != null) roomClosedOverlay.SetActive(false);
             if (rootPanel != null) rootPanel.SetActive(false);
@@ -187,12 +207,20 @@ namespace TagGame
 
             if (currentScreen == MenuScreen.StartScreen)
             {
+                bool reduce = UITheme.Current != null && UITheme.Current.reduceMotion;
                 if (pressAnyKeyText != null)
                 {
-                    float pulse = 0.45f + 0.55f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 3.2f));
+                    float pulse = reduce ? 1f : (0.42f + 0.58f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 3.2f)));
                     Color c = pressAnyKeyText.color;
                     c.a = pulse;
                     pressAnyKeyText.color = c;
+                }
+                if (titleGlowShadow != null && !reduce)
+                {
+                    float g = 0.45f + 0.45f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 2.2f));
+                    Color sc = UITheme.Current.primary;
+                    sc.a = g;
+                    titleGlowShadow.effectColor = sc;
                 }
 
                 if (startScreenInputGuard > 0f)
@@ -310,6 +338,7 @@ namespace TagGame
 
             currentScreen = target;
             waitingRebindAction = null;
+            if (globalTooltip != null) globalTooltip.Hide();
             if (quitConfirmOverlay != null) quitConfirmOverlay.SetActive(false);
 
             if (startScreenPanel != null) startScreenPanel.SetActive(target == MenuScreen.StartScreen);
@@ -396,10 +425,14 @@ namespace TagGame
 
         private void RefreshRecordsStrip()
         {
-            if (recordsStripText == null || GameManager.Instance == null) return;
+            if (GameManager.Instance == null) return;
             GameManager gm = GameManager.Instance;
             string fast = gm.FastestCatchTime > 0f ? $"{gm.FastestCatchTime:F1}s" : "--";
-            recordsStripText.text = $"BEST: {gm.BestScore}   •   WINS: {gm.TotalWins}/{gm.TotalMatches}   •   FASTEST: {fast}";
+            if (recordsStripText != null)
+                recordsStripText.text = $"BEST: {gm.BestScore}   •   WINS: {gm.TotalWins}/{gm.TotalMatches}   •   FASTEST: {fast}";
+            if (statBestValText != null) statBestValText.text = gm.BestScore.ToString();
+            if (statWinsValText != null) statWinsValText.text = $"{gm.TotalWins}/{gm.TotalMatches}";
+            if (statFastValText != null) statFastValText.text = fast;
         }
 
         private void OpenQuitConfirm()
@@ -456,103 +489,154 @@ namespace TagGame
 
         private void BuildStartScreen()
         {
+            UITheme theme = UITheme.Current;
             startScreenPanel = CreateFullScreenContainer("StartScreenPanel", rootPanel.transform, new Color(0.02f, 0.04f, 0.08f, 0.42f));
 
-            // Center-bottom hero card over live orbiting 3D arena
             GameObject card = CreateCard("StartTitleCard", startScreenPanel.transform,
-                new Vector2(0.5f, 0.52f), new Vector2(820f, 320f),
-                new Color(0.04f, 0.06f, 0.11f, 0.80f), new Color(0.15f, 0.88f, 1f, 0.55f));
-            CreateAccentBar("TopGlow", card.transform, new Vector2(0.5f, 0.992f), new Vector2(820f, 6f), new Color(0.15f, 0.88f, 1f));
+                new Vector2(0.5f, 0.54f), new Vector2(860f, 330f),
+                theme.surface, theme.primary);
+            CreateAccentBar("TopGlow", card.transform, new Vector2(0.5f, 0.992f), new Vector2(820f, 5f), theme.primary);
 
-            Text title = CreateText("GameTitle", card.transform, "TAG ARENA", 74, FontStyle.Bold, Color.white,
-                new Vector2(0.5f, 0.68f), new Vector2(760f, 96f));
-            Shadow shadow = title.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0.12f, 0.82f, 1f, 0.65f);
-            shadow.effectDistance = new Vector2(0f, -4f);
+            Text title = CreateText("GameTitle", card.transform, "TAG ARENA", 76, FontStyle.Bold, theme.textPrimary,
+                new Vector2(0.5f, 0.67f), new Vector2(780f, 96f));
+            titleGlowShadow = title.gameObject.AddComponent<Shadow>();
+            titleGlowShadow.effectColor = new Color(theme.primary.r, theme.primary.g, theme.primary.b, 0.72f);
+            titleGlowShadow.effectDistance = new Vector2(0f, -4f);
 
-            CreateAccentBar("TitleDivider", card.transform, new Vector2(0.5f, 0.48f), new Vector2(260f, 3f), new Color(0.15f, 0.88f, 1f));
-
-            CreateText("Subtitle", card.transform, "PARKOUR CHASE & FREEZE MULTIPLAYER", 20, FontStyle.Bold, new Color(0.62f, 0.88f, 1f),
-                new Vector2(0.5f, 0.36f), new Vector2(700f, 34f));
+            CreateAccentBar("TitleDivider", card.transform, new Vector2(0.5f, 0.46f), new Vector2(280f, 3f), theme.primary);
+            CreateText("Subtitle", card.transform, "CYBER PARKOUR CHASE & FREEZE ARENA", 19, FontStyle.Bold, theme.primary,
+                new Vector2(0.5f, 0.34f), new Vector2(720f, 34f));
 
             pressAnyKeyText = CreateText("PressAnyKeyText", startScreenPanel.transform, "PRESS ANY KEY TO START", 30, FontStyle.Bold,
-                new Color(0.95f, 0.98f, 1f, 1f), new Vector2(0.5f, 0.20f), new Vector2(720f, 52f));
-            CreateText("PressHintText", startScreenPanel.transform, "Press any key, click, or tap anywhere", 18, FontStyle.Normal,
-                new Color(0.72f, 0.82f, 0.92f, 0.85f), new Vector2(0.5f, 0.145f), new Vector2(600f, 30f));
+                theme.textPrimary, new Vector2(0.5f, 0.21f), new Vector2(720f, 52f));
+            CreateText("PressHintText", startScreenPanel.transform, "Press any key, click, or tap anywhere", 17, FontStyle.Normal,
+                theme.textMuted, new Vector2(0.5f, 0.15f), new Vector2(600f, 30f));
+
+            MenuScreenAnimator anim = startScreenPanel.AddComponent<MenuScreenAnimator>();
+            anim.Configure(card.GetComponent<RectTransform>());
         }
 
         private void BuildMainMenuScreen()
         {
+            UITheme theme = UITheme.Current;
             mainMenuPanel = CreateFullScreenContainer("MainMenuPanel", rootPanel.transform, new Color(0f, 0f, 0f, 0f));
             mainMenuPanel.GetComponent<Image>().raycastTarget = false;
 
-            CreateAccentBar("LeftEdgeGlow", mainMenuPanel.transform, new Vector2(0.003f, 0.5f), new Vector2(10f, 1080f), new Color(0.15f, 0.88f, 1f, 0.9f));
+            CreateAccentBar("LeftEdgeGlow", mainMenuPanel.transform, new Vector2(0.003f, 0.5f), new Vector2(8f, 1080f), theme.primary);
 
             GameObject sidebar = CreateCard("MainMenuCard", mainMenuPanel.transform,
-                new Vector2(0.20f, 0.5f), new Vector2(560f, 840f),
-                new Color(0.04f, 0.06f, 0.11f, 0.86f), new Color(0.18f, 0.85f, 1f, 0.42f));
-            CreateAccentBar("TopBar", sidebar.transform, new Vector2(0.5f, 0.996f), new Vector2(560f, 6f), new Color(0.15f, 0.88f, 1f));
+                new Vector2(0.205f, 0.5f), new Vector2(580f, 880f),
+                theme.surface, theme.borderGlow);
+            CreateAccentBar("TopBar", sidebar.transform, new Vector2(0.5f, 0.996f), new Vector2(540f, 5f), theme.primary);
 
-            Text title = CreateText("MenuTitle", sidebar.transform, "TAG ARENA", 48, FontStyle.Bold, Color.white,
-                new Vector2(0.5f, 0.90f), new Vector2(500f, 62f));
+            Text title = CreateText("MenuTitle", sidebar.transform, "TAG ARENA", 48, FontStyle.Bold, theme.textPrimary,
+                new Vector2(0.5f, 0.91f), new Vector2(500f, 60f));
             Shadow shadow = title.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0.10f, 0.78f, 1f, 0.55f);
+            shadow.effectColor = new Color(theme.primary.r, theme.primary.g, theme.primary.b, 0.55f);
             shadow.effectDistance = new Vector2(0f, -3f);
 
-            CreateText("MenuSub", sidebar.transform, "MAIN MENU", 16, FontStyle.Bold, new Color(0.55f, 0.86f, 1f),
-                new Vector2(0.5f, 0.835f), new Vector2(460f, 26f));
+            CreateText("MenuSub", sidebar.transform, "MAIN MENU", 15, FontStyle.Bold, theme.primary,
+                new Vector2(0.5f, 0.85f), new Vector2(460f, 24f));
 
-            GameObject recordsCard = CreateCard("RecordsStrip", sidebar.transform,
-                new Vector2(0.5f, 0.765f), new Vector2(480f, 44f),
-                new Color(0.07f, 0.10f, 0.16f, 0.90f), new Color(0.95f, 0.78f, 0.22f, 0.55f));
-            recordsStripText = CreateText("RecordsText", recordsCard.transform, "BEST: 0   •   WINS: 0/0   •   FASTEST: --",
-                16, FontStyle.Bold, new Color(1f, 0.86f, 0.35f), new Vector2(0.5f, 0.5f), new Vector2(460f, 32f));
+            // 3 Stat Chips (Best / Wins / Fastest)
+            statBestValText = CreateStatChip(sidebar.transform, "BEST SCORE", "0", theme.warning, new Vector2(0.205f, 0.765f));
+            statWinsValText = CreateStatChip(sidebar.transform, "WINS", "0/0", theme.success, new Vector2(0.50f, 0.765f));
+            statFastValText = CreateStatChip(sidebar.transform, "FASTEST", "--", theme.primary, new Vector2(0.795f, 0.765f));
 
-            Button playBtn = CreateButton("PlayBtn", sidebar.transform, "PLAY", 28,
-                new Vector2(0.5f, 0.62f), new Vector2(460f, 76f), new Color(0.12f, 0.66f, 0.44f));
+            Button playBtn = CreateButtonWithIcon("PlayBtn", sidebar.transform, "PLAY", 26, UIIconId.Play,
+                new Vector2(0.5f, 0.615f), new Vector2(480f, 74f), theme.GetButtonFill(UIButtonVariant.Success),
+                "Start an Offline Tag match vs AI or join an Online lobby");
             playBtn.onClick.AddListener(() => { PlayClickSfx(); ShowScreen(MenuScreen.PlaySelect, pushHistory: true); });
 
-            Button settingsBtn = CreateButton("SettingsBtn", sidebar.transform, "SETTINGS", 22,
-                new Vector2(0.5f, 0.495f), new Vector2(460f, 60f), new Color(0.16f, 0.22f, 0.33f));
+            Button settingsBtn = CreateButtonWithIcon("SettingsBtn", sidebar.transform, "SETTINGS", 21, UIIconId.Settings,
+                new Vector2(0.5f, 0.49f), new Vector2(480f, 60f), theme.surfaceRaised,
+                "Configure Controls, Audio, Video & Gameplay preferences");
             settingsBtn.onClick.AddListener(() => { PlayClickSfx(); ShowScreen(MenuScreen.Settings, pushHistory: true); });
 
-            Button howToPlayBtn = CreateButton("HowToPlayBtn", sidebar.transform, "HOW TO PLAY", 22,
-                new Vector2(0.5f, 0.39f), new Vector2(460f, 60f), new Color(0.16f, 0.22f, 0.33f));
+            Button howToPlayBtn = CreateButtonWithIcon("HowToPlayBtn", sidebar.transform, "HOW TO PLAY", 21, UIIconId.Help,
+                new Vector2(0.5f, 0.385f), new Vector2(480f, 60f), theme.surfaceRaised,
+                "Learn Runner, Chaser, Tag Freeze rules & your custom controls");
             howToPlayBtn.onClick.AddListener(() => { PlayClickSfx(); ShowScreen(MenuScreen.HowToPlay, pushHistory: true); });
 
-            Button quitBtn = CreateButton("QuitBtn", sidebar.transform, "QUIT", 22,
-                new Vector2(0.5f, 0.265f), new Vector2(460f, 58f), new Color(0.58f, 0.18f, 0.22f));
+            Button quitBtn = CreateButtonWithIcon("QuitBtn", sidebar.transform, "QUIT", 21, UIIconId.Quit,
+                new Vector2(0.5f, 0.265f), new Vector2(480f, 56f), theme.GetButtonFill(UIButtonVariant.Danger),
+                "Exit Tag Arena");
             quitBtn.onClick.AddListener(OpenQuitConfirm);
 
-            Button backBtn = CreateButton("BackToStartBtn", sidebar.transform, "← BACK TO TITLE", 18,
-                new Vector2(0.5f, 0.11f), new Vector2(260f, 46f), new Color(0.14f, 0.17f, 0.24f));
+            Button backBtn = CreateButtonWithIcon("BackToStartBtn", sidebar.transform, "BACK TO TITLE", 17, UIIconId.Back,
+                new Vector2(0.5f, 0.115f), new Vector2(280f, 46f), theme.GetButtonFill(UIButtonVariant.Ghost));
             backBtn.onClick.AddListener(GoBack);
+
+            // Version badge in bottom-right corner
+            string ver = string.IsNullOrEmpty(Application.version) ? "1.0.0" : Application.version;
+            Text verTxt = CreateText("VersionText", mainMenuPanel.transform, $"v{ver}  •  TAG ARENA", 15, FontStyle.Bold,
+                theme.textMuted, new Vector2(0.91f, 0.032f), new Vector2(300f, 28f));
+            verTxt.alignment = TextAnchor.MiddleRight;
+
+            MenuScreenAnimator anim = mainMenuPanel.AddComponent<MenuScreenAnimator>();
+            anim.Configure(sidebar.GetComponent<RectTransform>(), playBtn.gameObject);
+            anim.RegisterStaggerItem(playBtn.GetComponent<RectTransform>());
+            anim.RegisterStaggerItem(settingsBtn.GetComponent<RectTransform>());
+            anim.RegisterStaggerItem(howToPlayBtn.GetComponent<RectTransform>());
+            anim.RegisterStaggerItem(quitBtn.GetComponent<RectTransform>());
+            anim.RegisterStaggerItem(backBtn.GetComponent<RectTransform>());
+        }
+
+        private Text CreateStatChip(Transform parent, string label, string value, Color accent, Vector2 anchor)
+        {
+            UITheme theme = UITheme.Current;
+            GameObject chip = CreateCard("Chip_" + label, parent, anchor, new Vector2(154f, 68f), theme.surfaceRaised, accent);
+            CreateAccentBar("ChipTop", chip.transform, new Vector2(0.5f, 0.96f), new Vector2(124f, 3f), accent);
+            CreateText("ChipLbl", chip.transform, label, 12, FontStyle.Bold, theme.textMuted, new Vector2(0.5f, 0.72f), new Vector2(142f, 20f));
+            return CreateText("ChipVal", chip.transform, value, 21, FontStyle.Bold, accent, new Vector2(0.5f, 0.32f), new Vector2(142f, 30f));
+        }
+
+        private Button CreateButtonWithIcon(string objName, Transform parent, string label, int fontSize, UIIconId iconId, Vector2 anchor, Vector2 size, Color bgColor, string tooltip = null)
+        {
+            Button btn = CreateButton(objName, parent, label, fontSize, anchor, size, bgColor);
+            if (iconId != UIIconId.None)
+            {
+                float dim = Mathf.Clamp(size.y * 0.46f, 20f, 30f);
+                Image ic = UIKit.CreateIcon("BtnIcon", btn.transform, iconId, new Vector2(0f, 0.5f), new Vector2(dim, dim), UITheme.Current.textPrimary);
+                ic.GetComponent<RectTransform>().anchoredPosition = new Vector2(34f, 0f);
+                Text lbl = btn.GetComponentInChildren<Text>();
+                if (lbl != null) lbl.GetComponent<RectTransform>().anchoredPosition = new Vector2(12f, 0f);
+            }
+            if (!string.IsNullOrEmpty(tooltip))
+            {
+                UITooltipTrigger tt = btn.gameObject.AddComponent<UITooltipTrigger>();
+                tt.tooltipText = tooltip;
+            }
+            return btn;
         }
 
         private void BuildPlaySelectScreen()
         {
-            playSelectPanel = CreateFullScreenContainer("PlaySelectPanel", rootPanel.transform, new Color(0.02f, 0.04f, 0.08f, 0.50f));
+            UITheme theme = UITheme.Current;
+            playSelectPanel = CreateFullScreenContainer("PlaySelectPanel", rootPanel.transform, theme.backdrop);
 
             GameObject card = CreateCard("PlaySelectCard", playSelectPanel.transform,
-                new Vector2(0.5f, 0.5f), new Vector2(880f, 560f),
-                new Color(0.04f, 0.06f, 0.11f, 0.90f), new Color(0.18f, 0.85f, 1f, 0.45f));
-            CreateAccentBar("TopBar", card.transform, new Vector2(0.5f, 0.994f), new Vector2(880f, 6f), new Color(0.15f, 0.88f, 1f));
+                new Vector2(0.5f, 0.5f), new Vector2(920f, 590f),
+                theme.surface, theme.borderGlow);
+            CreateAccentBar("TopBar", card.transform, new Vector2(0.5f, 0.994f), new Vector2(880f, 5f), theme.primary);
 
-            CreateText("PlayHeader", card.transform, "SELECT PLAY MODE", 38, FontStyle.Bold, Color.white,
-                new Vector2(0.5f, 0.86f), new Vector2(760f, 52f));
+            CreateText("PlayHeader", card.transform, "SELECT PLAY MODE", 38, FontStyle.Bold, theme.textPrimary,
+                new Vector2(0.5f, 0.87f), new Vector2(760f, 52f));
             CreateText("PlaySub", card.transform, "Choose solo AI Tag or online multiplayer lobbies", 18, FontStyle.Normal,
-                new Color(0.68f, 0.82f, 0.94f), new Vector2(0.5f, 0.775f), new Vector2(700f, 30f));
+                theme.textMuted, new Vector2(0.5f, 0.785f), new Vector2(700f, 30f));
 
             // Offline Option Card Button
             Button offlineBtn = CreateButton("OfflineBtn", card.transform, "", 24,
-                new Vector2(0.28f, 0.48f), new Vector2(360f, 220f), new Color(0.08f, 0.40f, 0.34f));
-            CreateAccentBar("OfflineTop", offlineBtn.transform, new Vector2(0.5f, 0.985f), new Vector2(360f, 6f), new Color(0.16f, 0.85f, 0.62f));
-            Text offTitle = CreateText("OfflineTitle", offlineBtn.transform, "OFFLINE", 34, FontStyle.Bold, Color.white,
-                new Vector2(0.5f, 0.64f), new Vector2(320f, 46f));
+                new Vector2(0.28f, 0.47f), new Vector2(380f, 265f), new Color(0.06f, 0.32f, 0.28f, 0.96f));
+            CreateAccentBar("OfflineTop", offlineBtn.transform, new Vector2(0.5f, 0.985f), new Vector2(340f, 5f), theme.success);
+            UIKit.CreateIcon("OfflineIcon", offlineBtn.transform, UIIconId.Runner, new Vector2(0.5f, 0.76f), new Vector2(58f, 58f), theme.success);
+            Text offTitle = CreateText("OfflineTitle", offlineBtn.transform, "OFFLINE", 34, FontStyle.Bold, theme.textPrimary,
+                new Vector2(0.5f, 0.48f), new Vector2(340f, 44f));
             offTitle.raycastTarget = false;
-            Text offDesc = CreateText("OfflineDesc", offlineBtn.transform, "Tag vs AI\n3 Tag Maps • Difficulty • Role", 18, FontStyle.Normal,
-                new Color(0.75f, 0.96f, 0.88f), new Vector2(0.5f, 0.34f), new Vector2(320f, 66f));
+            Text offDesc = CreateText("OfflineDesc", offlineBtn.transform, "Solo Tag vs Smart AI\n3 Arenas • 3 Difficulties • Pick Role", 17, FontStyle.Normal,
+                new Color(0.78f, 0.96f, 0.88f), new Vector2(0.5f, 0.22f), new Vector2(340f, 64f));
             offDesc.raycastTarget = false;
+            offlineBtn.gameObject.AddComponent<UITooltipTrigger>().tooltipText = "Practice solo against AI Chaser or Runner (pausing allowed)";
             offlineBtn.onClick.AddListener(() =>
             {
                 PlayClickSfx();
@@ -562,14 +646,16 @@ namespace TagGame
 
             // Online Option Card Button
             Button onlineBtn = CreateButton("OnlineBtn", card.transform, "", 24,
-                new Vector2(0.72f, 0.48f), new Vector2(360f, 220f), new Color(0.24f, 0.22f, 0.56f));
-            CreateAccentBar("OnlineTop", onlineBtn.transform, new Vector2(0.5f, 0.985f), new Vector2(360f, 6f), new Color(0.58f, 0.50f, 1f));
-            Text onTitle = CreateText("OnlineTitle", onlineBtn.transform, "ONLINE", 34, FontStyle.Bold, Color.white,
-                new Vector2(0.5f, 0.64f), new Vector2(320f, 46f));
+                new Vector2(0.72f, 0.47f), new Vector2(380f, 265f), new Color(0.18f, 0.16f, 0.46f, 0.96f));
+            CreateAccentBar("OnlineTop", onlineBtn.transform, new Vector2(0.5f, 0.985f), new Vector2(340f, 5f), theme.freezeAccent);
+            UIKit.CreateIcon("OnlineIcon", onlineBtn.transform, UIIconId.Sonar, new Vector2(0.5f, 0.76f), new Vector2(58f, 58f), theme.freezeAccent);
+            Text onTitle = CreateText("OnlineTitle", onlineBtn.transform, "ONLINE", 34, FontStyle.Bold, theme.textPrimary,
+                new Vector2(0.5f, 0.48f), new Vector2(340f, 44f));
             onTitle.raycastTarget = false;
-            Text onDesc = CreateText("OnlineDesc", onlineBtn.transform, "Host or Join with Room Code\nTag (2P) & Tag Freeze (Up to 12P)", 18, FontStyle.Normal,
-                new Color(0.84f, 0.82f, 1f), new Vector2(0.5f, 0.34f), new Vector2(320f, 66f));
+            Text onDesc = CreateText("OnlineDesc", onlineBtn.transform, "Host or Join with Room Code\nTag (2P) & Tag Freeze (Up to 12P)", 17, FontStyle.Normal,
+                new Color(0.86f, 0.84f, 1f), new Vector2(0.5f, 0.22f), new Vector2(340f, 64f));
             onDesc.raycastTarget = false;
+            onlineBtn.gameObject.AddComponent<UITooltipTrigger>().tooltipText = "Create a private room code or join friends online";
             onlineBtn.onClick.AddListener(() =>
             {
                 PlayClickSfx();
@@ -577,12 +663,29 @@ namespace TagGame
                 ShowScreen(MenuScreen.OnlineModeSelect, pushHistory: true);
             });
 
-            playSelectNoticeText = CreateText("PlayNotice", card.transform, "", 18, FontStyle.Bold,
-                new Color(1f, 0.86f, 0.38f), new Vector2(0.5f, 0.21f), new Vector2(780f, 36f));
+            playSelectNoticeText = CreateText("PlayNotice", card.transform, "", 17, FontStyle.Bold,
+                theme.warning, new Vector2(0.5f, 0.20f), new Vector2(780f, 34f));
 
-            Button backBtn = CreateButton("PlayBackBtn", card.transform, "← BACK", 20,
-                new Vector2(0.5f, 0.105f), new Vector2(220f, 50f), new Color(0.18f, 0.22f, 0.30f));
+            Button backBtn = CreateButtonWithIcon("PlayBackBtn", card.transform, "BACK", 20, UIIconId.Back,
+                new Vector2(0.5f, 0.10f), new Vector2(220f, 50f), theme.surfaceRaised);
             backBtn.onClick.AddListener(GoBack);
+
+            MenuScreenAnimator anim = playSelectPanel.AddComponent<MenuScreenAnimator>();
+            anim.Configure(card.GetComponent<RectTransform>(), offlineBtn.gameObject);
+        }
+
+        private void SelectSettingsTab(int tabIdx)
+        {
+            activeSettingsTab = Mathf.Clamp(tabIdx, 0, 3);
+            waitingRebindAction = null;
+            UITheme theme = UITheme.Current;
+            for (int i = 0; i < 4; i++)
+            {
+                if (settingsTabPanels[i] != null) settingsTabPanels[i].SetActive(i == activeSettingsTab);
+                if (settingsTabBgs[i] != null)
+                    settingsTabBgs[i].color = i == activeSettingsTab ? theme.GetButtonFill(UIButtonVariant.Primary) : theme.surfaceRaised;
+            }
+            RefreshSettingsUI();
         }
 
         private void RefreshSettingsUI()
@@ -591,29 +694,30 @@ namespace TagGame
             {
                 float sens = KeyBindings.GetSavedSensitivity(0.14f);
                 if (GameManager.Instance != null && GameManager.Instance.PlayerFps != null)
-                {
                     sens = GameManager.Instance.PlayerFps.MouseSensitivity;
-                }
                 settingsSensitivitySlider.SetValueWithoutNotify(sens);
-                if (settingsSensitivityValueText != null)
-                {
-                    settingsSensitivityValueText.text = $"{sens:F2}";
-                }
+                if (settingsSensitivityValueText != null) settingsSensitivityValueText.text = $"{sens:F2}";
             }
+            if (settingsInvertYToggle != null) settingsInvertYToggle.SetValueWithoutNotify(GameSettings.InvertY);
+
+            if (settingsMasterSlider != null) settingsMasterSlider.SetValueWithoutNotify(GameSettings.MasterVolume);
+            if (settingsMasterValText != null) settingsMasterValText.text = $"{Mathf.RoundToInt(GameSettings.MasterVolume * 100f)}%";
+
+            if (settingsResValText != null)
+                settingsResValText.text = $"{Screen.width} × {Screen.height}";
+            if (settingsFullscreenToggle != null) settingsFullscreenToggle.SetValueWithoutNotify(Screen.fullScreen);
+
+            if (settingsFovSlider != null) settingsFovSlider.SetValueWithoutNotify(GameSettings.FieldOfView);
+            if (settingsFovValText != null) settingsFovValText.text = $"{Mathf.RoundToInt(GameSettings.FieldOfView)}°";
+            if (settingsReduceMotionToggle != null) settingsReduceMotionToggle.SetValueWithoutNotify(GameSettings.ReduceMotion);
 
             foreach (GameAction action in KeyBindings.AllActions)
             {
                 bool isListening = waitingRebindAction.HasValue && waitingRebindAction.Value == action;
                 if (keybindButtonTexts.TryGetValue(action, out Text txt) && txt != null)
-                {
                     txt.text = isListening ? "PRESS KEY..." : KeyBindings.GetDisplayName(action);
-                }
                 if (keybindButtonImages.TryGetValue(action, out Image img) && img != null)
-                {
-                    img.color = isListening
-                        ? new Color(0.86f, 0.52f, 0.12f, 1f)
-                        : new Color(0.14f, 0.20f, 0.31f, 1f);
-                }
+                    img.color = isListening ? UITheme.Current.warning : UITheme.Current.surfaceRaised;
             }
         }
 
@@ -624,104 +728,200 @@ namespace TagGame
             rebindSkipFrame = true;
             RefreshSettingsUI();
             if (settingsStatusText != null)
-            {
                 settingsStatusText.text = $"Press any key or mouse button for '{KeyBindings.GetActionLabel(action)}' (ESC to cancel)";
-            }
         }
 
         private void OnClickResetSettingsDefaults()
         {
             PlayClickSfx();
             waitingRebindAction = null;
-            KeyBindings.ResetAllToDefaults();
+            GameSettings.ResetAllToDefaults();
             if (GameManager.Instance != null && GameManager.Instance.PlayerFps != null)
-            {
                 GameManager.Instance.PlayerFps.MouseSensitivity = KeyBindings.GetSavedSensitivity(0.14f);
-            }
             RefreshSettingsUI();
-            if (settingsStatusText != null)
-            {
-                settingsStatusText.text = "Restored default sensitivity and key bindings.";
-            }
+            if (settingsStatusText != null) settingsStatusText.text = "Restored all default settings & key bindings.";
+            if (globalToast != null) globalToast.Show("Settings restored to defaults", UIIconId.ReadyCheck, UITheme.Current.success);
         }
 
         private void OnSettingsSensitivityChanged(float val)
         {
             if (GameManager.Instance != null && GameManager.Instance.PlayerFps != null)
-            {
                 GameManager.Instance.PlayerFps.MouseSensitivity = val;
-            }
             else
-            {
                 KeyBindings.SaveSensitivity(val);
-            }
-            if (settingsSensitivityValueText != null)
+            if (settingsSensitivityValueText != null) settingsSensitivityValueText.text = $"{val:F2}";
+        }
+
+        private void CycleQualityLevel()
+        {
+            PlayClickSfx();
+            int count = QualitySettings.names.Length;
+            if (count <= 0) return;
+            int next = (QualitySettings.GetQualityLevel() + 1) % count;
+            QualitySettings.SetQualityLevel(next, true);
+            RefreshSettingsUI();
+        }
+
+        private void CycleResolution()
+        {
+            PlayClickSfx();
+            Resolution[] res = Screen.resolutions;
+            if (res == null || res.Length == 0) return;
+            int curIdx = 0;
+            for (int i = 0; i < res.Length; i++)
             {
-                settingsSensitivityValueText.text = $"{val:F2}";
+                if (res[i].width == Screen.width && res[i].height == Screen.height) { curIdx = i; break; }
             }
+            Resolution next = res[(curIdx + 1) % res.Length];
+            Screen.SetResolution(next.width, next.height, Screen.fullScreen);
+            if (settingsResValText != null) settingsResValText.text = $"{next.width} × {next.height}";
+        }
+
+        private void CycleColorblindMode()
+        {
+            PlayClickSfx();
+            int next = ((int)GameSettings.Colorblind + 1) % 4;
+            GameSettings.Colorblind = (ColorblindMode)next;
+            RefreshSettingsUI();
         }
 
         private void BuildSettingsPlaceholderScreen()
         {
-            settingsPanel = CreateFullScreenContainer("SettingsPlaceholderPanel", rootPanel.transform, new Color(0.02f, 0.04f, 0.08f, 0.55f));
+            UITheme theme = UITheme.Current;
+            settingsPanel = CreateFullScreenContainer("SettingsPlaceholderPanel", rootPanel.transform, theme.backdrop);
 
             GameObject card = CreateCard("SettingsCard", settingsPanel.transform,
-                new Vector2(0.5f, 0.5f), new Vector2(960f, 740f),
-                new Color(0.04f, 0.06f, 0.11f, 0.94f), new Color(0.18f, 0.85f, 1f, 0.45f));
-            CreateAccentBar("TopBar", card.transform, new Vector2(0.5f, 0.995f), new Vector2(960f, 6f), new Color(0.15f, 0.88f, 1f));
+                new Vector2(0.5f, 0.5f), new Vector2(1020f, 790f),
+                theme.surface, theme.borderGlow);
+            CreateAccentBar("TopBar", card.transform, new Vector2(0.5f, 0.995f), new Vector2(980f, 5f), theme.primary);
 
-            CreateText("SettingsTitle", card.transform, "SETTINGS", 38, FontStyle.Bold, Color.white,
-                new Vector2(0.5f, 0.925f), new Vector2(640f, 50f));
+            CreateText("SettingsTitle", card.transform, "SETTINGS", 36, FontStyle.Bold, theme.textPrimary,
+                new Vector2(0.5f, 0.935f), new Vector2(640f, 46f));
 
-            // Mouse Sensitivity Section
-            GameObject sensBox = CreateCard("SensitivityBox", card.transform,
-                new Vector2(0.5f, 0.79f), new Vector2(860f, 102f),
-                new Color(0.07f, 0.10f, 0.17f, 0.95f), new Color(0.18f, 0.85f, 1f, 0.28f));
+            // 4 Tab Buttons (Controls, Audio, Video, Gameplay)
+            string[] tabLabels = { "CONTROLS", "AUDIO", "VIDEO", "GAMEPLAY" };
+            Button firstTabBtn = null;
+            for (int i = 0; i < 4; i++)
+            {
+                int idx = i;
+                float x = 0.17f + i * 0.22f;
+                Button tb = CreateButton("SettingsTab_" + tabLabels[i], card.transform, tabLabels[i], 17,
+                    new Vector2(x, 0.855f), new Vector2(204f, 44f), theme.surfaceRaised);
+                settingsTabBgs[i] = tb.GetComponent<Image>();
+                tb.onClick.AddListener(() => { PlayClickSfx(); SelectSettingsTab(idx); });
+                if (i == 0) firstTabBtn = tb;
+            }
 
-            Text sensLabel = CreateText("SensLabel", sensBox.transform, "MOUSE SENSITIVITY", 20, FontStyle.Bold,
-                new Color(0.68f, 0.90f, 1f), new Vector2(0.26f, 0.72f), new Vector2(380f, 30f));
+            // Tab Content Container
+            GameObject tabRoot = new GameObject("SettingsTabRoot");
+            tabRoot.transform.SetParent(card.transform, false);
+            RectTransform trt = tabRoot.AddComponent<RectTransform>();
+            trt.anchorMin = trt.anchorMax = new Vector2(0.5f, 0.485f);
+            trt.sizeDelta = new Vector2(920f, 500f);
+
+            // --- TAB 0: CONTROLS ---
+            GameObject controlsTab = CreateCard("Tab_Controls", tabRoot.transform, new Vector2(0.5f, 0.5f), new Vector2(920f, 495f), theme.surfaceRaised, theme.borderGlow);
+            settingsTabPanels[0] = controlsTab;
+
+            Text sensLabel = CreateText("SensLabel", controlsTab.transform, "MOUSE SENSITIVITY", 17, FontStyle.Bold,
+                theme.primary, new Vector2(0.18f, 0.90f), new Vector2(260f, 28f));
             sensLabel.alignment = TextAnchor.MiddleLeft;
-
-            settingsSensitivityValueText = CreateText("SensValue", sensBox.transform, "0.14", 20, FontStyle.Bold,
-                Color.white, new Vector2(0.88f, 0.72f), new Vector2(120f, 30f));
+            settingsSensitivityValueText = CreateText("SensValue", controlsTab.transform, "0.14", 17, FontStyle.Bold,
+                theme.textPrimary, new Vector2(0.55f, 0.90f), new Vector2(90f, 28f));
             settingsSensitivityValueText.alignment = TextAnchor.MiddleRight;
-
-            settingsSensitivitySlider = CreateSlider("SettingsSensitivitySlider", sensBox.transform,
-                new Vector2(0.5f, 0.30f), new Vector2(800f, 24f), 0.03f, 0.50f, 0.14f);
+            settingsSensitivitySlider = CreateSlider("SettingsSensitivitySlider", controlsTab.transform,
+                new Vector2(0.32f, 0.82f), new Vector2(520f, 22f), 0.03f, 0.50f, 0.14f);
             settingsSensitivitySlider.onValueChanged.AddListener(OnSettingsSensitivityChanged);
 
-            // Key Bindings Section (2 columns, all editable)
-            GameObject bindsBox = CreateCard("KeyBindingsBox", card.transform,
-                new Vector2(0.5f, 0.445f), new Vector2(860f, 370f),
-                new Color(0.07f, 0.10f, 0.17f, 0.95f), new Color(0.18f, 0.85f, 1f, 0.28f));
+            CreateText("InvertYLbl", controlsTab.transform, "INVERT Y", 16, FontStyle.Bold,
+                theme.primary, new Vector2(0.76f, 0.86f), new Vector2(140f, 28f));
+            settingsInvertYToggle = UIKit.CreateToggle("InvertYToggle", controlsTab.transform, GameSettings.InvertY, new Vector2(0.90f, 0.86f));
+            settingsInvertYToggle.OnValueChanged += v => { PlayClickSfx(); GameSettings.InvertY = v; };
 
-            CreateText("BindsHeader", bindsBox.transform, "KEY BINDINGS  (CLICK ANY KEY TO REBIND)", 19, FontStyle.Bold,
-                new Color(0.68f, 0.90f, 1f), new Vector2(0.5f, 0.91f), new Vector2(800f, 28f));
+            CreateText("BindsHeader", controlsTab.transform, "KEY BINDINGS  (CLICK ANY KEY TO REBIND)", 16, FontStyle.Bold,
+                theme.textMuted, new Vector2(0.5f, 0.72f), new Vector2(840f, 24f));
 
             keybindButtonTexts.Clear();
             keybindButtonImages.Clear();
-
             GameAction[] actions = KeyBindings.AllActions;
-            int leftCount = (actions.Length + 1) / 2; // 6 on left, 5 on right
+            int leftCount = (actions.Length + 1) / 2;
             for (int i = 0; i < actions.Length; i++)
             {
                 bool isLeft = i < leftCount;
                 int row = isLeft ? i : (i - leftCount);
                 float colAnchorX = isLeft ? 0.255f : 0.745f;
-                float rowAnchorY = 0.775f - row * 0.132f;
-                CreateEditableKeybindRow(bindsBox.transform, actions[i], colAnchorX, rowAnchorY);
+                float rowAnchorY = 0.61f - row * 0.108f;
+                CreateEditableKeybindRow(controlsTab.transform, actions[i], colAnchorX, rowAnchorY);
             }
 
-            settingsStatusText = CreateText("SettingsStatusText", card.transform, "Click a binding button, then press a new key or mouse button.",
-                17, FontStyle.Bold, new Color(1f, 0.86f, 0.38f), new Vector2(0.5f, 0.155f), new Vector2(860f, 30f));
+            // --- TAB 1: AUDIO (only live-wired Master Volume; Music/SFX added in Stage 7) ---
+            GameObject audioTab = CreateCard("Tab_Audio", tabRoot.transform, new Vector2(0.5f, 0.5f), new Vector2(920f, 495f), theme.surfaceRaised, theme.borderGlow);
+            settingsTabPanels[1] = audioTab;
+            CreateText("AudioHdr", audioTab.transform, "AUDIO VOLUME", 22, FontStyle.Bold, theme.primary, new Vector2(0.5f, 0.85f), new Vector2(600f, 34f));
 
-            Button resetBtn = CreateButton("ResetDefaultsBtn", card.transform, "RESET DEFAULTS", 19,
-                new Vector2(0.32f, 0.075f), new Vector2(240f, 50f), new Color(0.28f, 0.22f, 0.36f));
+            CreateSettingsSliderRow(audioTab.transform, "MASTER VOLUME", 0.54f, 0f, 1f, GameSettings.MasterVolume,
+                out settingsMasterSlider, out settingsMasterValText, v => { GameSettings.MasterVolume = v; settingsMasterValText.text = $"{Mathf.RoundToInt(v * 100f)}%"; });
+
+            // --- TAB 2: VIDEO ---
+            GameObject videoTab = CreateCard("Tab_Video", tabRoot.transform, new Vector2(0.5f, 0.5f), new Vector2(920f, 495f), theme.surfaceRaised, theme.borderGlow);
+            settingsTabPanels[2] = videoTab;
+            CreateText("VideoHdr", videoTab.transform, "DISPLAY", 22, FontStyle.Bold, theme.primary, new Vector2(0.5f, 0.85f), new Vector2(600f, 34f));
+
+            CreateSettingsCycleRow(videoTab.transform, "RESOLUTION", 0.58f, out settingsResValText, CycleResolution);
+
+            Text fsLbl = CreateText("FullscreenLbl", videoTab.transform, "FULLSCREEN", 19, FontStyle.Bold, theme.textPrimary, new Vector2(0.28f, 0.34f), new Vector2(360f, 34f));
+            fsLbl.alignment = TextAnchor.MiddleLeft;
+            settingsFullscreenToggle = UIKit.CreateToggle("FullscreenToggle", videoTab.transform, Screen.fullScreen, new Vector2(0.76f, 0.34f));
+            settingsFullscreenToggle.OnValueChanged += v => { PlayClickSfx(); Screen.fullScreen = v; };
+
+            // --- TAB 3: GAMEPLAY (only live-wired FOV & Reduce Motion; Camera Shake & Colorblind added in Stages 6 & 8) ---
+            GameObject gameplayTab = CreateCard("Tab_Gameplay", tabRoot.transform, new Vector2(0.5f, 0.5f), new Vector2(920f, 495f), theme.surfaceRaised, theme.borderGlow);
+            settingsTabPanels[3] = gameplayTab;
+            CreateText("GameplayHdr", gameplayTab.transform, "CAMERA & MOTION", 22, FontStyle.Bold, theme.primary, new Vector2(0.5f, 0.86f), new Vector2(600f, 34f));
+
+            CreateSettingsSliderRow(gameplayTab.transform, "FIELD OF VIEW (FOV)", 0.60f, 60f, 105f, GameSettings.FieldOfView,
+                out settingsFovSlider, out settingsFovValText, v => { GameSettings.FieldOfView = v; settingsFovValText.text = $"{Mathf.RoundToInt(v)}°"; });
+
+            Text rmLbl = CreateText("ReduceMotionLbl", gameplayTab.transform, "REDUCE MOTION", 19, FontStyle.Bold, theme.textPrimary, new Vector2(0.28f, 0.30f), new Vector2(360f, 34f));
+            rmLbl.alignment = TextAnchor.MiddleLeft;
+            settingsReduceMotionToggle = UIKit.CreateToggle("ReduceMotionToggle", gameplayTab.transform, GameSettings.ReduceMotion, new Vector2(0.76f, 0.30f));
+            settingsReduceMotionToggle.OnValueChanged += v => { PlayClickSfx(); GameSettings.ReduceMotion = v; };
+
+            settingsStatusText = CreateText("SettingsStatusText", card.transform, "All changes save automatically.",
+                16, FontStyle.Bold, theme.warning, new Vector2(0.5f, 0.14f), new Vector2(860f, 28f));
+
+            Button resetBtn = CreateButton("ResetDefaultsBtn", card.transform, "RESET DEFAULTS", 18,
+                new Vector2(0.32f, 0.068f), new Vector2(250f, 48f), new Color(0.28f, 0.20f, 0.38f));
             resetBtn.onClick.AddListener(OnClickResetSettingsDefaults);
 
-            Button backBtn = CreateButton("SettingsBackBtn", card.transform, "← BACK", 20,
-                new Vector2(0.68f, 0.075f), new Vector2(240f, 50f), new Color(0.18f, 0.22f, 0.30f));
+            Button backBtn = CreateButtonWithIcon("SettingsBackBtn", card.transform, "BACK", 19, UIIconId.Back,
+                new Vector2(0.68f, 0.068f), new Vector2(250f, 48f), theme.surfaceRaised);
             backBtn.onClick.AddListener(GoBack);
+
+            SelectSettingsTab(0);
+            MenuScreenAnimator anim = settingsPanel.AddComponent<MenuScreenAnimator>();
+            anim.Configure(card.GetComponent<RectTransform>(), firstTabBtn != null ? firstTabBtn.gameObject : backBtn.gameObject);
+        }
+
+        private void CreateSettingsSliderRow(Transform parent, string label, float anchorY, float min, float max, float initial, out Slider slider, out Text valText, UnityEngine.Events.UnityAction<float> onChanged)
+        {
+            UITheme theme = UITheme.Current;
+            Text lbl = CreateText("Lbl_" + label, parent, label, 18, FontStyle.Bold, theme.textPrimary, new Vector2(0.28f, anchorY + 0.055f), new Vector2(400f, 28f));
+            lbl.alignment = TextAnchor.MiddleLeft;
+            valText = CreateText("Val_" + label, parent, "", 18, FontStyle.Bold, theme.primary, new Vector2(0.84f, anchorY + 0.055f), new Vector2(140f, 28f));
+            valText.alignment = TextAnchor.MiddleRight;
+            slider = CreateSlider("Slider_" + label, parent, new Vector2(0.50f, anchorY - 0.03f), new Vector2(780f, 24f), min, max, initial);
+            slider.onValueChanged.AddListener(onChanged);
+        }
+
+        private void CreateSettingsCycleRow(Transform parent, string label, float anchorY, out Text valText, UnityEngine.Events.UnityAction onCycle)
+        {
+            UITheme theme = UITheme.Current;
+            Text lbl = CreateText("Lbl_" + label, parent, label, 19, FontStyle.Bold, theme.textPrimary, new Vector2(0.28f, anchorY), new Vector2(360f, 34f));
+            lbl.alignment = TextAnchor.MiddleLeft;
+            Button btn = CreateButton("Cycle_" + label, parent, "DEFAULT", 17, new Vector2(0.75f, anchorY), new Vector2(260f, 44f), theme.GetButtonFill(UIButtonVariant.Primary));
+            valText = btn.GetComponentInChildren<Text>();
+            btn.onClick.AddListener(onCycle);
         }
 
         private void CreateEditableKeybindRow(Transform parent, GameAction action, float centerAnchorX, float anchorY)
@@ -797,9 +997,23 @@ namespace TagGame
             return slider;
         }
 
+        private void SelectHowToTab(int tabIdx)
+        {
+            activeHowToTab = Mathf.Clamp(tabIdx, 0, 3);
+            UITheme theme = UITheme.Current;
+            for (int i = 0; i < 4; i++)
+            {
+                if (howToTabBgs[i] != null)
+                    howToTabBgs[i].color = i == activeHowToTab ? theme.GetButtonFill(UIButtonVariant.Primary) : theme.surfaceRaised;
+            }
+            RefreshHowToPlayUI();
+        }
+
         private void RefreshHowToPlayUI()
         {
-            if (howToPlayBodyText == null) return;
+            if (howToCardTitleText == null || howToCardBodyText == null) return;
+            UITheme theme = UITheme.Current;
+
             string moveKeys = $"{KeyBindings.GetDisplayName(GameAction.MoveForward)}/{KeyBindings.GetDisplayName(GameAction.MoveLeft)}/{KeyBindings.GetDisplayName(GameAction.MoveBack)}/{KeyBindings.GetDisplayName(GameAction.MoveRight)}";
             string sprintKey = KeyBindings.GetDisplayName(GameAction.Sprint);
             string jumpKey = KeyBindings.GetDisplayName(GameAction.Jump);
@@ -807,37 +1021,115 @@ namespace TagGame
             string abilityKey = KeyBindings.GetDisplayName(GameAction.AbilityInteract);
             string dashKey = KeyBindings.GetDisplayName(GameAction.FrostDash);
             string sonarKey = KeyBindings.GetDisplayName(GameAction.GlobalSonar);
+            string pauseKey = KeyBindings.GetDisplayName(GameAction.Pause);
 
-            howToPlayBodyText.text =
-                "• RUNNERS: Outrun the Chaser, collect coins, use jump pads & hiding pods, and survive the timer.\n" +
-                "• CHASERS: Hunt down Runners and tag them before time runs out.\n\n" +
-                $"• CONTROLS: [{moveKeys}] Move  •  [{sprintKey}] Sprint  •  [{jumpKey}] Jump / Vault\n" +
-                $"• ACTIONS: [{tagKey}] Tag / Freeze  •  [{abilityKey}] Use Pickup Ability / Interact / Unfreeze\n\n" +
-                "TAG FREEZE CHASER ABILITIES:\n" +
-                $"• [{dashKey}] FROST DASH: Burst forward at high speed for 1.8s (7s cooldown).\n" +
-                $"• [{sonarKey}] GLOBAL SONAR: Reveal all unfrozen Runners with tracker beacons for 4.5s (12s cooldown).";
+            if (activeHowToTab == 0)
+            {
+                howToCardTitleText.text = "RUNNER — SURVIVE & SCORE";
+                howToCardTitleText.color = theme.runner;
+                if (howToCardIcon != null) { howToCardIcon.sprite = UISpriteFactory.GetIcon(UIIconId.Runner); howToCardIcon.color = theme.runner; }
+                howToCardBodyText.text =
+                    "• Outrun the Chaser until the round timer hits 00:00.\n" +
+                    "• Collect gold coins (+100 pts each) while looping around pillars & ramps.\n" +
+                    "• Use blue Jump Pads for rapid high-ground escapes.\n" +
+                    "• Break line of sight and avoid getting trapped in dead-end corners.";
+                if (howToKeyBadgesText != null)
+                    howToKeyBadgesText.text = $"[{moveKeys}] MOVE    •    [{sprintKey}] SPRINT    •    [{jumpKey}] JUMP / VAULT";
+            }
+            else if (activeHowToTab == 1)
+            {
+                howToCardTitleText.text = "CHASER — HUNT & TAG";
+                howToCardTitleText.color = theme.chaser;
+                if (howToCardIcon != null) { howToCardIcon.sprite = UISpriteFactory.GetIcon(UIIconId.Chaser); howToCardIcon.color = theme.chaser; }
+                howToCardBodyText.text =
+                    "• Close the distance and tag the Runner when your crosshair turns red.\n" +
+                    "• Cut off escape routes instead of chasing straight behind.\n" +
+                    "• Grab glowing ability pickups: Speed Surge, Snare Trap, and Tracker Pulse.\n" +
+                    "• Faster catches earn huge time-bonus points!";
+                if (howToKeyBadgesText != null)
+                    howToKeyBadgesText.text = $"[{tagKey}] TAG RUNNER    •    [{abilityKey}] USE PICKUP ABILITY";
+            }
+            else if (activeHowToTab == 2)
+            {
+                howToCardTitleText.text = "TAG FREEZE — TEAM SURVIVAL (UP TO 12P)";
+                howToCardTitleText.color = theme.freezeAccent;
+                if (howToCardIcon != null) { howToCardIcon.sprite = UISpriteFactory.GetIcon(UIIconId.Snowflake); howToCardIcon.color = theme.freezeAccent; }
+                howToCardBodyText.text =
+                    "• No time limit — Chasers win once every Runner is frozen.\n" +
+                    "• Runners: Hold interact near frozen teammates to thaw them & use Hiding Pods!\n" +
+                    $"• Chasers: [{dashKey}] Frost Dash bursts forward (1.8s, 7s CD).\n" +
+                    $"• Chasers: [{sonarKey}] Global Sonar reveals all unfrozen Runners (4.5s, 12s CD).";
+                if (howToKeyBadgesText != null)
+                    howToKeyBadgesText.text = $"[{abilityKey}] UNFREEZE / POD    •    [{dashKey}] FROST DASH    •    [{sonarKey}] GLOBAL SONAR";
+            }
+            else
+            {
+                howToCardTitleText.text = "YOUR ACTIVE KEY BINDINGS";
+                howToCardTitleText.color = theme.primary;
+                if (howToCardIcon != null) { howToCardIcon.sprite = UISpriteFactory.GetIcon(UIIconId.Settings); howToCardIcon.color = theme.primary; }
+                howToCardBodyText.text =
+                    $"• Movement: [{moveKeys}]   |   Sprint: [{sprintKey}]   |   Jump / Vault: [{jumpKey}]\n" +
+                    $"• Tag / Freeze: [{tagKey}]   |   Ability / Interact / Unfreeze: [{abilityKey}]\n" +
+                    $"• Frost Dash: [{dashKey}]   |   Global Sonar: [{sonarKey}]   |   Pause: [ESC] / [{pauseKey}]\n" +
+                    "• Customize any binding anytime in Settings → Controls.";
+                if (howToKeyBadgesText != null)
+                    howToKeyBadgesText.text = "LIVE SYNCED WITH YOUR SETTINGS";
+            }
         }
 
         private void BuildHowToPlayPlaceholderScreen()
         {
-            howToPlayPanel = CreateFullScreenContainer("HowToPlayPlaceholderPanel", rootPanel.transform, new Color(0.02f, 0.04f, 0.08f, 0.52f));
+            UITheme theme = UITheme.Current;
+            howToPlayPanel = CreateFullScreenContainer("HowToPlayPlaceholderPanel", rootPanel.transform, theme.backdrop);
 
             GameObject card = CreateCard("HowToPlayCard", howToPlayPanel.transform,
-                new Vector2(0.5f, 0.5f), new Vector2(840f, 560f),
-                new Color(0.04f, 0.06f, 0.11f, 0.92f), new Color(0.18f, 0.85f, 1f, 0.45f));
-            CreateAccentBar("TopBar", card.transform, new Vector2(0.5f, 0.994f), new Vector2(840f, 6f), new Color(0.15f, 0.88f, 1f));
+                new Vector2(0.5f, 0.5f), new Vector2(920f, 640f),
+                theme.surface, theme.borderGlow);
+            CreateAccentBar("TopBar", card.transform, new Vector2(0.5f, 0.994f), new Vector2(880f, 5f), theme.primary);
 
-            CreateText("HowToTitle", card.transform, "HOW TO PLAY", 38, FontStyle.Bold, Color.white,
-                new Vector2(0.5f, 0.88f), new Vector2(720f, 52f));
-            howToPlayBodyText = CreateText("HowToBody", card.transform, "",
-                19, FontStyle.Normal, new Color(0.78f, 0.87f, 0.96f),
-                new Vector2(0.5f, 0.50f), new Vector2(760f, 320f));
-            howToPlayBodyText.alignment = TextAnchor.MiddleLeft;
-            RefreshHowToPlayUI();
+            CreateText("HowToTitle", card.transform, "HOW TO PLAY", 36, FontStyle.Bold, theme.textPrimary,
+                new Vector2(0.5f, 0.91f), new Vector2(720f, 48f));
 
-            Button backBtn = CreateButton("HowToBackBtn", card.transform, "← BACK", 20,
-                new Vector2(0.5f, 0.11f), new Vector2(220f, 52f), new Color(0.18f, 0.22f, 0.30f));
+            string[] tabs = { "RUNNER", "CHASER", "TAG FREEZE", "CONTROLS" };
+            Button firstTab = null;
+            for (int i = 0; i < 4; i++)
+            {
+                int idx = i;
+                float x = 0.175f + i * 0.216f;
+                Button tb = CreateButton("HowToTab_" + tabs[i], card.transform, tabs[i], 16,
+                    new Vector2(x, 0.805f), new Vector2(186f, 44f), theme.surfaceRaised);
+                howToTabBgs[i] = tb.GetComponent<Image>();
+                tb.onClick.AddListener(() => { PlayClickSfx(); SelectHowToTab(idx); });
+                if (i == 0) firstTab = tb;
+            }
+
+            GameObject contentBox = CreateCard("HowToContentBox", card.transform,
+                new Vector2(0.5f, 0.48f), new Vector2(820f, 340f),
+                theme.surfaceRaised, theme.borderGlow);
+
+            howToCardIcon = UIKit.CreateIcon("HowToIcon", contentBox.transform, UIIconId.Runner,
+                new Vector2(0.10f, 0.80f), new Vector2(46f, 46f), theme.runner);
+            howToCardTitleText = CreateText("HowToCardTitle", contentBox.transform, "", 24, FontStyle.Bold, theme.runner,
+                new Vector2(0.55f, 0.80f), new Vector2(650f, 36f));
+            howToCardTitleText.alignment = TextAnchor.MiddleLeft;
+
+            howToCardBodyText = CreateText("HowToBody", contentBox.transform, "", 19, FontStyle.Normal, theme.textPrimary,
+                new Vector2(0.5f, 0.45f), new Vector2(740f, 175f));
+            howToCardBodyText.alignment = TextAnchor.MiddleLeft;
+
+            GameObject keyStrip = CreateCard("HowToKeyStrip", contentBox.transform,
+                new Vector2(0.5f, 0.12f), new Vector2(760f, 42f),
+                theme.surface, theme.primary);
+            howToKeyBadgesText = CreateText("HowToKeyBadges", keyStrip.transform, "", 15, FontStyle.Bold,
+                theme.warning, new Vector2(0.5f, 0.5f), new Vector2(730f, 30f));
+
+            Button backBtn = CreateButtonWithIcon("HowToBackBtn", card.transform, "BACK", 20, UIIconId.Back,
+                new Vector2(0.5f, 0.095f), new Vector2(220f, 50f), theme.surfaceRaised);
             backBtn.onClick.AddListener(GoBack);
+
+            SelectHowToTab(0);
+            MenuScreenAnimator anim = howToPlayPanel.AddComponent<MenuScreenAnimator>();
+            anim.Configure(card.GetComponent<RectTransform>(), firstTab != null ? firstTab.gameObject : backBtn.gameObject);
         }
 
         // --- Stage 2: Offline Tag Setup Screens ---
@@ -871,8 +1163,12 @@ namespace TagGame
             selectedOfflineMap = map;
             if (MapManager.Instance != null) MapManager.Instance.SelectMap(map);
 
-            Color activeColor = new Color(0.10f, 0.56f, 0.44f, 1f);
-            Color idleColor = new Color(0.13f, 0.17f, 0.25f, 1f);
+            if (offlineNeonBestText != null) offlineNeonBestText.text = $"BEST: {GameSettings.GetMapBestScore(ArenaMap.NeonArena)}";
+            if (offlineWarehouseBestText != null) offlineWarehouseBestText.text = $"BEST: {GameSettings.GetMapBestScore(ArenaMap.CargoWarehouse)}";
+            if (offlineAtriumBestText != null) offlineAtriumBestText.text = $"BEST: {GameSettings.GetMapBestScore(ArenaMap.CyberAtrium)}";
+
+            Color activeColor = new Color(0.08f, 0.46f, 0.38f, 1f);
+            Color idleColor = UITheme.Current.surfaceRaised;
             if (offlineNeonBtnBg != null) offlineNeonBtnBg.color = map == ArenaMap.NeonArena ? activeColor : idleColor;
             if (offlineWarehouseBtnBg != null) offlineWarehouseBtnBg.color = map == ArenaMap.CargoWarehouse ? activeColor : idleColor;
             if (offlineAtriumBtnBg != null) offlineAtriumBtnBg.color = map == ArenaMap.CyberAtrium ? activeColor : idleColor;
@@ -932,143 +1228,216 @@ namespace TagGame
             }
         }
 
+        private void CreateOfflineStepIndicator(Transform parent, int activeStep, float anchorY)
+        {
+            UITheme theme = UITheme.Current;
+            string[] labels = { "1  MAP", "2  DIFFICULTY", "3  ROLE" };
+            for (int i = 0; i < 3; i++)
+            {
+                bool active = (i + 1) == activeStep;
+                bool done = (i + 1) < activeStep;
+                Color c = active ? theme.primary : (done ? theme.success : theme.textMuted);
+                float x = 0.22f + i * 0.28f;
+                GameObject pill = CreateCard("StepPill_" + i, parent, new Vector2(x, anchorY), new Vector2(150f, 30f),
+                    active ? theme.GetButtonFill(UIButtonVariant.Primary) : theme.surfaceRaised, c);
+                CreateText("StepTxt", pill.transform, labels[i], 13, FontStyle.Bold,
+                    active ? theme.textPrimary : c, new Vector2(0.5f, 0.5f), new Vector2(140f, 24f));
+            }
+        }
+
+        private Button CreateOfflineMapCard(Transform parent, string objName, string mapTitle, string sizeTag, string vibeTag, Color thumbColor, Vector2 anchor, out Text bestScoreText)
+        {
+            UITheme theme = UITheme.Current;
+            Button btn = CreateButton(objName, parent, "", 18, anchor, new Vector2(540f, 114f), theme.surfaceRaised);
+
+            // Stylized cyber thumbnail preview block on left
+            GameObject thumb = CreateCard("Thumb", btn.transform, new Vector2(0.115f, 0.5f), new Vector2(92f, 84f),
+                new Color(thumbColor.r * 0.35f, thumbColor.g * 0.35f, thumbColor.b * 0.35f, 1f), thumbColor);
+            UIKit.CreateIcon("MapIcon", thumb.transform, UIIconId.Map, new Vector2(0.5f, 0.56f), new Vector2(36f, 36f), thumbColor);
+            CreateText("SizeTag", thumb.transform, sizeTag, 12, FontStyle.Bold, theme.textPrimary, new Vector2(0.5f, 0.18f), new Vector2(84f, 18f));
+
+            Text title = CreateText("Title", btn.transform, mapTitle, 22, FontStyle.Bold, theme.textPrimary, new Vector2(0.56f, 0.70f), new Vector2(340f, 30f));
+            title.alignment = TextAnchor.MiddleLeft;
+            title.raycastTarget = false;
+
+            Text vibe = CreateText("Vibe", btn.transform, vibeTag, 14, FontStyle.Bold, thumbColor, new Vector2(0.45f, 0.32f), new Vector2(220f, 24f));
+            vibe.alignment = TextAnchor.MiddleLeft;
+            vibe.raycastTarget = false;
+
+            bestScoreText = CreateText("BestScore", btn.transform, "BEST: 0", 14, FontStyle.Bold, theme.warning, new Vector2(0.84f, 0.32f), new Vector2(130f, 24f));
+            bestScoreText.alignment = TextAnchor.MiddleRight;
+            bestScoreText.raycastTarget = false;
+
+            return btn;
+        }
+
+        private void AddDifficultyBars(Transform parent, int level, Color litColor)
+        {
+            Color dim = new Color(0.25f, 0.30f, 0.40f, 0.7f);
+            for (int i = 0; i < 3; i++)
+            {
+                float h = 14f + i * 10f;
+                GameObject bar = new GameObject("Bar_" + i);
+                bar.transform.SetParent(parent, false);
+                Image img = bar.AddComponent<Image>();
+                img.color = i < level ? litColor : dim;
+                img.raycastTarget = false;
+                RectTransform rt = bar.GetComponent<RectTransform>();
+                rt.anchorMin = rt.anchorMax = new Vector2(0.08f + i * 0.025f, 0.5f);
+                rt.sizeDelta = new Vector2(10f, h);
+            }
+        }
+
         private void BuildOfflineMapScreen()
         {
-            // Left translucent sidebar so the player sees the live 3D map preview orbiting on the right
+            UITheme theme = UITheme.Current;
             offlineMapPanel = CreateFullScreenContainer("OfflineMapPanel", rootPanel.transform, new Color(0f, 0f, 0f, 0f));
             offlineMapPanel.GetComponent<Image>().raycastTarget = false;
 
             GameObject card = CreateCard("OfflineMapCard", offlineMapPanel.transform,
-                new Vector2(0.22f, 0.5f), new Vector2(620f, 760f),
-                new Color(0.04f, 0.06f, 0.11f, 0.88f), new Color(0.16f, 0.85f, 0.62f, 0.55f));
-            CreateAccentBar("TopBar", card.transform, new Vector2(0.5f, 0.995f), new Vector2(620f, 6f), new Color(0.16f, 0.85f, 0.62f));
+                new Vector2(0.225f, 0.5f), new Vector2(640f, 790f),
+                theme.surface, theme.success);
+            CreateAccentBar("TopBar", card.transform, new Vector2(0.5f, 0.995f), new Vector2(600f, 5f), theme.success);
 
-            CreateText("StepLabel", card.transform, "OFFLINE TAG  •  STEP 1 OF 3", 16, FontStyle.Bold,
-                new Color(0.45f, 0.95f, 0.78f), new Vector2(0.5f, 0.92f), new Vector2(540f, 26f));
-            CreateText("MapTitle", card.transform, "SELECT MAP", 38, FontStyle.Bold, Color.white,
-                new Vector2(0.5f, 0.85f), new Vector2(540f, 52f));
-            CreateText("MapHint", card.transform, "Choose one of the 3 Tag arenas (live 3D preview)", 17, FontStyle.Normal,
-                new Color(0.72f, 0.85f, 0.92f), new Vector2(0.5f, 0.78f), new Vector2(540f, 28f));
+            CreateOfflineStepIndicator(card.transform, 1, 0.925f);
+            CreateText("MapTitle", card.transform, "SELECT ARENA", 34, FontStyle.Bold, theme.textPrimary,
+                new Vector2(0.5f, 0.845f), new Vector2(540f, 46f));
+            CreateText("MapHint", card.transform, "Live 3D arena preview • First 3 Tag maps", 16, FontStyle.Normal,
+                theme.textMuted, new Vector2(0.5f, 0.78f), new Vector2(540f, 26f));
 
-            Button neonBtn = CreateChoiceCard("OfflineMap_Neon", card.transform,
-                "1. NEON ARENA", "60×60 Midnight Cyber Arena • Fast vertical parkour",
-                new Vector2(0.5f, 0.64f), new Vector2(520f, 108f));
+            Button neonBtn = CreateOfflineMapCard(card.transform, "OfflineMap_Neon",
+                "NEON ARENA", "60×60", "FAST PARKOUR • CYBER", theme.primary,
+                new Vector2(0.5f, 0.635f), out offlineNeonBestText);
             offlineNeonBtnBg = neonBtn.GetComponent<Image>();
             neonBtn.onClick.AddListener(() => { PlayClickSfx(); SelectOfflineMap(ArenaMap.NeonArena); });
 
-            Button warehouseBtn = CreateChoiceCard("OfflineMap_Warehouse", card.transform,
-                "2. CARGO WAREHOUSE", "80×80 Industrial Sunset Yard • Shipping containers & ramps",
-                new Vector2(0.5f, 0.47f), new Vector2(520f, 108f));
+            Button warehouseBtn = CreateOfflineMapCard(card.transform, "OfflineMap_Warehouse",
+                "CARGO WAREHOUSE", "80×80", "VERTICAL COVER • SUNSET", theme.warning,
+                new Vector2(0.5f, 0.465f), out offlineWarehouseBestText);
             offlineWarehouseBtnBg = warehouseBtn.GetComponent<Image>();
             warehouseBtn.onClick.AddListener(() => { PlayClickSfx(); SelectOfflineMap(ArenaMap.CargoWarehouse); });
 
-            Button atriumBtn = CreateChoiceCard("OfflineMap_Atrium", card.transform,
-                "3. CYBER ATRIUM", "90×90 Two-Story Synthwave Mall • Multi-level sightlines",
-                new Vector2(0.5f, 0.30f), new Vector2(520f, 108f));
+            Button atriumBtn = CreateOfflineMapCard(card.transform, "OfflineMap_Atrium",
+                "CYBER ATRIUM", "90×90", "MULTI-LEVEL • SYNTHWAVE", theme.freezeAccent,
+                new Vector2(0.5f, 0.295f), out offlineAtriumBestText);
             offlineAtriumBtnBg = atriumBtn.GetComponent<Image>();
             atriumBtn.onClick.AddListener(() => { PlayClickSfx(); SelectOfflineMap(ArenaMap.CyberAtrium); });
 
-            Button backBtn = CreateButton("OfflineMapBackBtn", card.transform, "← BACK", 20,
-                new Vector2(0.28f, 0.11f), new Vector2(220f, 54f), new Color(0.18f, 0.22f, 0.30f));
+            Button backBtn = CreateButtonWithIcon("OfflineMapBackBtn", card.transform, "BACK", 19, UIIconId.Back,
+                new Vector2(0.28f, 0.105f), new Vector2(220f, 52f), theme.surfaceRaised);
             backBtn.onClick.AddListener(GoBack);
 
-            Button nextBtn = CreateButton("OfflineMapNextBtn", card.transform, "NEXT →", 22,
-                new Vector2(0.72f, 0.11f), new Vector2(220f, 54f), new Color(0.12f, 0.66f, 0.44f));
+            Button nextBtn = CreateButton("OfflineMapNextBtn", card.transform, "NEXT →", 21,
+                new Vector2(0.72f, 0.105f), new Vector2(220f, 52f), theme.GetButtonFill(UIButtonVariant.Success));
             nextBtn.onClick.AddListener(() => { PlayClickSfx(); ShowScreen(MenuScreen.OfflineDifficultySelect, pushHistory: true); });
+
+            MenuScreenAnimator anim = offlineMapPanel.AddComponent<MenuScreenAnimator>();
+            anim.Configure(card.GetComponent<RectTransform>(), neonBtn.gameObject);
         }
 
         private void BuildOfflineDifficultyScreen()
         {
-            offlineDifficultyPanel = CreateFullScreenContainer("OfflineDifficultyPanel", rootPanel.transform, new Color(0.02f, 0.04f, 0.08f, 0.50f));
+            UITheme theme = UITheme.Current;
+            offlineDifficultyPanel = CreateFullScreenContainer("OfflineDifficultyPanel", rootPanel.transform, theme.backdrop);
 
             GameObject card = CreateCard("OfflineDiffCard", offlineDifficultyPanel.transform,
-                new Vector2(0.5f, 0.5f), new Vector2(780f, 640f),
-                new Color(0.04f, 0.06f, 0.11f, 0.92f), new Color(0.16f, 0.85f, 0.62f, 0.55f));
-            CreateAccentBar("TopBar", card.transform, new Vector2(0.5f, 0.994f), new Vector2(780f, 6f), new Color(0.16f, 0.85f, 0.62f));
+                new Vector2(0.5f, 0.5f), new Vector2(820f, 670f),
+                theme.surface, theme.success);
+            CreateAccentBar("TopBar", card.transform, new Vector2(0.5f, 0.994f), new Vector2(780f, 5f), theme.success);
 
-            CreateText("StepLabel", card.transform, "OFFLINE TAG  •  STEP 2 OF 3", 16, FontStyle.Bold,
-                new Color(0.45f, 0.95f, 0.78f), new Vector2(0.5f, 0.915f), new Vector2(680f, 26f));
-            CreateText("DiffTitle", card.transform, "SELECT DIFFICULTY", 38, FontStyle.Bold, Color.white,
-                new Vector2(0.5f, 0.84f), new Vector2(680f, 52f));
-            offlineDiffSummaryText = CreateText("DiffSummary", card.transform, "", 16, FontStyle.Bold,
-                new Color(0.72f, 0.88f, 0.96f), new Vector2(0.5f, 0.765f), new Vector2(680f, 28f));
+            CreateOfflineStepIndicator(card.transform, 2, 0.92f);
+            CreateText("DiffTitle", card.transform, "SELECT DIFFICULTY", 36, FontStyle.Bold, theme.textPrimary,
+                new Vector2(0.5f, 0.835f), new Vector2(680f, 48f));
+            offlineDiffSummaryText = CreateText("DiffSummary", card.transform, "", 15, FontStyle.Bold,
+                theme.primary, new Vector2(0.5f, 0.76f), new Vector2(680f, 26f));
 
             Button easyBtn = CreateChoiceCard("OfflineDiff_Easy", card.transform,
-                "EASY", "Relaxed AI speed & reaction — great for warming up",
-                new Vector2(0.5f, 0.62f), new Vector2(640f, 92f));
+                "EASY", "Relaxed AI reaction & routes — great for learning maps",
+                new Vector2(0.5f, 0.615f), new Vector2(660f, 94f));
+            AddDifficultyBars(easyBtn.transform, 1, theme.success);
             offlineEasyBtnBg = easyBtn.GetComponent<Image>();
             easyBtn.onClick.AddListener(() => { PlayClickSfx(); SelectOfflineDifficulty(DifficultyLevel.Easy); });
 
             Button medBtn = CreateChoiceCard("OfflineDiff_Medium", card.transform,
-                "MEDIUM", "Balanced AI chase speed & smart parkour evasion",
-                new Vector2(0.5f, 0.455f), new Vector2(640f, 92f));
+                "MEDIUM", "Balanced chase pressure & smart ramp navigation",
+                new Vector2(0.5f, 0.45f), new Vector2(660f, 94f));
+            AddDifficultyBars(medBtn.transform, 2, theme.warning);
             offlineMediumBtnBg = medBtn.GetComponent<Image>();
             medBtn.onClick.AddListener(() => { PlayClickSfx(); SelectOfflineDifficulty(DifficultyLevel.Normal); });
 
             Button hardBtn = CreateChoiceCard("OfflineDiff_Hard", card.transform,
-                "HARD", "Fast, relentless AI with razor-sharp reaction times",
-                new Vector2(0.5f, 0.29f), new Vector2(640f, 92f));
+                "HARD", "Relentless pursuit with sharp reactions & pathing",
+                new Vector2(0.5f, 0.285f), new Vector2(660f, 94f));
+            AddDifficultyBars(hardBtn.transform, 3, theme.danger);
             offlineHardBtnBg = hardBtn.GetComponent<Image>();
             hardBtn.onClick.AddListener(() => { PlayClickSfx(); SelectOfflineDifficulty(DifficultyLevel.Hard); });
 
-            Button backBtn = CreateButton("OfflineDiffBackBtn", card.transform, "← BACK", 20,
-                new Vector2(0.30f, 0.11f), new Vector2(220f, 54f), new Color(0.18f, 0.22f, 0.30f));
+            Button backBtn = CreateButtonWithIcon("OfflineDiffBackBtn", card.transform, "BACK", 19, UIIconId.Back,
+                new Vector2(0.30f, 0.105f), new Vector2(220f, 52f), theme.surfaceRaised);
             backBtn.onClick.AddListener(GoBack);
 
-            Button nextBtn = CreateButton("OfflineDiffNextBtn", card.transform, "NEXT →", 22,
-                new Vector2(0.70f, 0.11f), new Vector2(220f, 54f), new Color(0.12f, 0.66f, 0.44f));
+            Button nextBtn = CreateButton("OfflineDiffNextBtn", card.transform, "NEXT →", 21,
+                new Vector2(0.70f, 0.105f), new Vector2(220f, 52f), theme.GetButtonFill(UIButtonVariant.Success));
             nextBtn.onClick.AddListener(() => { PlayClickSfx(); ShowScreen(MenuScreen.OfflineRoleSelect, pushHistory: true); });
+
+            MenuScreenAnimator anim = offlineDifficultyPanel.AddComponent<MenuScreenAnimator>();
+            anim.Configure(card.GetComponent<RectTransform>(), medBtn.gameObject);
         }
 
         private void BuildOfflineRoleScreen()
         {
-            offlineRolePanel = CreateFullScreenContainer("OfflineRolePanel", rootPanel.transform, new Color(0.02f, 0.04f, 0.08f, 0.50f));
+            UITheme theme = UITheme.Current;
+            offlineRolePanel = CreateFullScreenContainer("OfflineRolePanel", rootPanel.transform, theme.backdrop);
 
             GameObject card = CreateCard("OfflineRoleCard", offlineRolePanel.transform,
-                new Vector2(0.5f, 0.5f), new Vector2(860f, 580f),
-                new Color(0.04f, 0.06f, 0.11f, 0.92f), new Color(0.16f, 0.85f, 0.62f, 0.55f));
-            CreateAccentBar("TopBar", card.transform, new Vector2(0.5f, 0.994f), new Vector2(860f, 6f), new Color(0.16f, 0.85f, 0.62f));
+                new Vector2(0.5f, 0.5f), new Vector2(880f, 620f),
+                theme.surface, theme.success);
+            CreateAccentBar("TopBar", card.transform, new Vector2(0.5f, 0.994f), new Vector2(840f, 5f), theme.success);
 
-            CreateText("StepLabel", card.transform, "OFFLINE TAG  •  STEP 3 OF 3", 16, FontStyle.Bold,
-                new Color(0.45f, 0.95f, 0.78f), new Vector2(0.5f, 0.91f), new Vector2(740f, 26f));
-            CreateText("RoleTitle", card.transform, "SELECT YOUR ROLE", 38, FontStyle.Bold, Color.white,
-                new Vector2(0.5f, 0.83f), new Vector2(740f, 52f));
-            offlineRoleSummaryText = CreateText("RoleSummary", card.transform, "", 16, FontStyle.Bold,
-                new Color(0.72f, 0.88f, 0.96f), new Vector2(0.5f, 0.745f), new Vector2(740f, 28f));
+            CreateOfflineStepIndicator(card.transform, 3, 0.915f);
+            CreateText("RoleTitle", card.transform, "SELECT YOUR ROLE", 36, FontStyle.Bold, theme.textPrimary,
+                new Vector2(0.5f, 0.825f), new Vector2(740f, 48f));
+            offlineRoleSummaryText = CreateText("RoleSummary", card.transform, "", 15, FontStyle.Bold,
+                theme.primary, new Vector2(0.5f, 0.745f), new Vector2(740f, 26f));
 
-            // Runner card
+            // Runner card with silhouette icon & playstyle tip
             Button runnerBtn = CreateButton("OfflineRole_Runner", card.transform, "", 24,
-                new Vector2(0.28f, 0.46f), new Vector2(340f, 220f), new Color(0.10f, 0.52f, 0.78f));
+                new Vector2(0.28f, 0.455f), new Vector2(360f, 250f), theme.GetButtonFill(UIButtonVariant.Runner));
             offlineRunnerBtnBg = runnerBtn.GetComponent<Image>();
-            CreateAccentBar("RunnerTop", runnerBtn.transform, new Vector2(0.5f, 0.985f), new Vector2(340f, 6f), new Color(0.20f, 0.88f, 1f));
-            Text rTitle = CreateText("RunnerTitle", runnerBtn.transform, "RUNNER", 34, FontStyle.Bold, Color.white,
-                new Vector2(0.5f, 0.66f), new Vector2(300f, 46f));
+            CreateAccentBar("RunnerTop", runnerBtn.transform, new Vector2(0.5f, 0.985f), new Vector2(320f, 5f), theme.runner);
+            UIKit.CreateIcon("RunnerSilhouette", runnerBtn.transform, UIIconId.Runner, new Vector2(0.5f, 0.76f), new Vector2(60f, 60f), theme.runner);
+            Text rTitle = CreateText("RunnerTitle", runnerBtn.transform, "RUNNER", 32, FontStyle.Bold, theme.textPrimary,
+                new Vector2(0.5f, 0.48f), new Vector2(320f, 42f));
             rTitle.raycastTarget = false;
-            Text rDesc = CreateText("RunnerDesc", runnerBtn.transform, "Evade the AI Chaser,\ncollect coins & survive the round!", 18, FontStyle.Normal,
-                new Color(0.84f, 0.95f, 1f), new Vector2(0.5f, 0.34f), new Vector2(300f, 70f));
+            Text rDesc = CreateText("RunnerDesc", runnerBtn.transform, "Tip: Chain ramps & jump pads\nto keep momentum and grab coins.", 16, FontStyle.Normal,
+                new Color(0.84f, 0.95f, 1f), new Vector2(0.5f, 0.22f), new Vector2(320f, 60f));
             rDesc.raycastTarget = false;
             runnerBtn.onClick.AddListener(() => { PlayClickSfx(); SelectOfflineRole(PlayerRole.Runner); });
 
-            // Chaser card
+            // Chaser card with silhouette icon & playstyle tip
             Button chaserBtn = CreateButton("OfflineRole_Chaser", card.transform, "", 24,
-                new Vector2(0.72f, 0.46f), new Vector2(340f, 220f), new Color(0.13f, 0.17f, 0.25f));
+                new Vector2(0.72f, 0.455f), new Vector2(360f, 250f), theme.surfaceRaised);
             offlineChaserBtnBg = chaserBtn.GetComponent<Image>();
-            CreateAccentBar("ChaserTop", chaserBtn.transform, new Vector2(0.5f, 0.985f), new Vector2(340f, 6f), new Color(1f, 0.36f, 0.34f));
-            Text cTitle = CreateText("ChaserTitle", chaserBtn.transform, "CHASER", 34, FontStyle.Bold, Color.white,
-                new Vector2(0.5f, 0.66f), new Vector2(300f, 46f));
+            CreateAccentBar("ChaserTop", chaserBtn.transform, new Vector2(0.5f, 0.985f), new Vector2(320f, 5f), theme.chaser);
+            UIKit.CreateIcon("ChaserSilhouette", chaserBtn.transform, UIIconId.Chaser, new Vector2(0.5f, 0.76f), new Vector2(60f, 60f), theme.chaser);
+            Text cTitle = CreateText("ChaserTitle", chaserBtn.transform, "CHASER", 32, FontStyle.Bold, theme.textPrimary,
+                new Vector2(0.5f, 0.48f), new Vector2(320f, 42f));
             cTitle.raycastTarget = false;
-            Text cDesc = CreateText("ChaserDesc", chaserBtn.transform, "Hunt down the AI Runner,\nuse pickups & tag them fast!", 18, FontStyle.Normal,
-                new Color(1f, 0.86f, 0.86f), new Vector2(0.5f, 0.34f), new Vector2(300f, 70f));
+            Text cDesc = CreateText("ChaserDesc", chaserBtn.transform, "Tip: Cut corners & use pickups\nto close distance before tagging.", 16, FontStyle.Normal,
+                new Color(1f, 0.86f, 0.86f), new Vector2(0.5f, 0.22f), new Vector2(320f, 60f));
             cDesc.raycastTarget = false;
             chaserBtn.onClick.AddListener(() => { PlayClickSfx(); SelectOfflineRole(PlayerRole.Chaser); });
 
-            Button backBtn = CreateButton("OfflineRoleBackBtn", card.transform, "← BACK", 20,
-                new Vector2(0.28f, 0.12f), new Vector2(220f, 56f), new Color(0.18f, 0.22f, 0.30f));
+            Button backBtn = CreateButtonWithIcon("OfflineRoleBackBtn", card.transform, "BACK", 19, UIIconId.Back,
+                new Vector2(0.28f, 0.11f), new Vector2(220f, 54f), theme.surfaceRaised);
             backBtn.onClick.AddListener(GoBack);
 
-            Button startBtn = CreateButton("OfflineStartMatchBtn", card.transform, "START MATCH", 24,
-                new Vector2(0.72f, 0.12f), new Vector2(280f, 56f), new Color(0.12f, 0.68f, 0.44f));
+            Button startBtn = CreateButtonWithIcon("OfflineStartMatchBtn", card.transform, "START MATCH", 22, UIIconId.Play,
+                new Vector2(0.72f, 0.11f), new Vector2(300f, 54f), theme.GetButtonFill(UIButtonVariant.Success));
             startBtn.onClick.AddListener(StartOfflineMatch);
+
+            MenuScreenAnimator anim = offlineRolePanel.AddComponent<MenuScreenAnimator>();
+            anim.Configure(card.GetComponent<RectTransform>(), startBtn.gameObject);
         }
 
         private Button CreateChoiceCard(string objName, Transform parent, string title, string subtitle, Vector2 anchor, Vector2 size)
@@ -1680,12 +2049,16 @@ namespace TagGame
                 new Vector2(0.5f, 0.175f), new Vector2(560f, 58f), new Color(0.12f, 0.68f, 0.44f));
             hostCreateRoomBtn.onClick.AddListener(() => OnClickCreateOnlineRoom(lanMode: false));
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             Button hostLanBtn = CreateButton("CreateLanRoomBtn", card.transform, "HOST LOCAL (LAN TEST)", 16,
                 new Vector2(0.71f, 0.08f), new Vector2(270f, 46f), new Color(0.22f, 0.26f, 0.38f));
             hostLanBtn.onClick.AddListener(() => OnClickCreateOnlineRoom(lanMode: true));
-
-            Button backBtn = CreateButton("HostSetupBackBtn", card.transform, "← BACK", 20,
-                new Vector2(0.26f, 0.08f), new Vector2(220f, 46f), new Color(0.18f, 0.22f, 0.30f));
+            Button backBtn = CreateButtonWithIcon("HostSetupBackBtn", card.transform, "BACK", 19, UIIconId.Back,
+                new Vector2(0.26f, 0.08f), new Vector2(220f, 46f), UITheme.Current.surfaceRaised);
+#else
+            Button backBtn = CreateButtonWithIcon("HostSetupBackBtn", card.transform, "BACK", 19, UIIconId.Back,
+                new Vector2(0.50f, 0.08f), new Vector2(240f, 46f), UITheme.Current.surfaceRaised);
+#endif
             backBtn.onClick.AddListener(GoBack);
         }
 

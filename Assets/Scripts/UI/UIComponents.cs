@@ -571,6 +571,11 @@ namespace TagGame.UI
         {
             if (UITooltip.Active != null) UITooltip.Active.Hide();
         }
+
+        private void OnDisable()
+        {
+            if (UITooltip.Active != null) UITooltip.Active.Hide();
+        }
     }
 
     /// <summary>

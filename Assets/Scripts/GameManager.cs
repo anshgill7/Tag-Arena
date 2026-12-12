@@ -749,6 +749,7 @@ namespace TagGame
                 PlayerPrefs.SetInt("Tag_Matches", TotalMatches + 1);
                 if (TotalPlayerScore > TotalBotScore) PlayerPrefs.SetInt("Tag_Wins", TotalWins + 1);
                 if (TotalPlayerScore > BestScore) PlayerPrefs.SetInt("Tag_BestScore", TotalPlayerScore);
+                if (MapManager.Instance != null) GameSettings.RecordMapScore(MapManager.Instance.CurrentMap, TotalPlayerScore);
                 PlayerPrefs.Save();
 
                 state = GameState.GameOver;

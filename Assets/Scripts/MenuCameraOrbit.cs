@@ -43,10 +43,12 @@ namespace TagGame
 
             currentRadius = Mathf.Lerp(currentRadius, targetRadius, 3f * Time.deltaTime);
             currentHeight = Mathf.Lerp(currentHeight, targetHeight, 3f * Time.deltaTime);
-            angle += orbitSpeed * Time.deltaTime;
+            float driftMult = GameSettings.ReduceMotion ? 0.25f : 1f;
+            angle += orbitSpeed * driftMult * Time.deltaTime;
+            float verticalDrift = GameSettings.ReduceMotion ? 0f : Mathf.Sin(Time.unscaledTime * 0.45f) * 1.4f;
 
             float rad = angle * Mathf.Deg2Rad;
-            Vector3 pos = new Vector3(Mathf.Cos(rad) * currentRadius, currentHeight, Mathf.Sin(rad) * currentRadius);
+            Vector3 pos = new Vector3(Mathf.Cos(rad) * currentRadius, currentHeight + verticalDrift, Mathf.Sin(rad) * currentRadius);
             transform.position = pos;
             transform.LookAt(new Vector3(0f, 2.2f, 0f));
         }

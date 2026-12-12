@@ -75,6 +75,8 @@ namespace TagGame
 
         private void Start()
         {
+            GameSettings.ApplyAllOnStartup();
+            if (playerCamera != null) playerCamera.fieldOfView = GameSettings.FieldOfView;
             if (postProcessVolume == null) postProcessVolume = FindAnyObjectByType<Volume>();
             if (postProcessVolume == null) return;
 
@@ -189,7 +191,8 @@ namespace TagGame
             if (Mouse.current == null || cameraTransform == null) return;
             Vector2 delta = Mouse.current.delta.ReadValue() * mouseSensitivity;
             transform.Rotate(Vector3.up * delta.x);
-            pitch = Mathf.Clamp(pitch - delta.y, -85f, 85f);
+            float ySign = GameSettings.InvertY ? 1f : -1f;
+            pitch = Mathf.Clamp(pitch + delta.y * ySign, -85f, 85f);
         }
 
         private void HandleMovement()
@@ -310,10 +313,14 @@ namespace TagGame
 
             if (playerCamera != null)
             {
-                float targetFov = 72f;
-                if (surging) targetFov = 87f;
-                else if (speedMultiplier < 0.8f) targetFov = 64f;
-                else if (isSprinting && controlsEnabled) targetFov = 80f;
+                float baseFov = GameSettings.FieldOfView;
+                float targetFov = baseFov;
+                if (!GameSettings.ReduceMotion)
+                {
+                    if (surging) targetFov = baseFov + 14f;
+                    else if (speedMultiplier < 0.8f) targetFov = baseFov - 8f;
+                    else if (isSprinting && controlsEnabled) targetFov = baseFov + 8f;
+                }
                 playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, targetFov, 8f * Time.deltaTime);
             }
 
@@ -325,7 +332,7 @@ namespace TagGame
                     float dip = Mathf.Sin(t * Mathf.PI) * 0.72f;
                     cameraTransform.localPosition = baseCamPos - Vector3.up * dip;
                 }
-                else if (controlsEnabled && !isVaulting && controller.isGrounded && currentSpeed > 0.5f)
+                else if (!GameSettings.ReduceMotion && controlsEnabled && !isVaulting && controller.isGrounded && currentSpeed > 0.5f)
                 {
                     bobTimer += Time.deltaTime * (isSprinting ? 13.5f : 10f);
                     float amp = isSprinting ? 0.08f : 0.045f;
