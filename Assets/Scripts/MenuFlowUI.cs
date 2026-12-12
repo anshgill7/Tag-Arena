@@ -206,6 +206,19 @@ namespace TagGame
             }
         }
 
+        public void OpenOfflineMapSelect()
+        {
+            if (rootPanel == null) BuildUI();
+            rootPanel.SetActive(true);
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            screenHistory.Clear();
+            screenHistory.Push(MenuScreen.MainMenu);
+            screenHistory.Push(MenuScreen.PlaySelect);
+            if (selectedOfflineMap == ArenaMap.MegaCompound) selectedOfflineMap = ArenaMap.NeonArena;
+            ShowScreen(MenuScreen.OfflineMapSelect, pushHistory: false);
+        }
+
         public void HideMenu()
         {
             if (globalTooltip != null) globalTooltip.Hide();

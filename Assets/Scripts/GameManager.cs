@@ -56,6 +56,7 @@ namespace TagGame
         public GameState State => state;
         public GameMode CurrentMode => currentMode;
         public bool HasTimeLimit => currentMode != GameMode.FreezeTag;
+        public float ActiveRoundDuration => activeRoundDuration;
         public float ElapsedRoundTime => elapsedRoundTime;
         public bool IsOnlineMenuOpen => onlineMenuOpen;
         public int CurrentRound => currentRound;

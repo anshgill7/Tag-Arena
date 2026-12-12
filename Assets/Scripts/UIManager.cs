@@ -37,6 +37,7 @@ namespace TagGame
         private bool startAsRunner = true;
         private MenuFlowUI menuFlowUI;
         private OnlineRoleRevealUI roleRevealUI;
+        private HudOverlayUI hudOverlayUI;
         private GameObject onlineOverlayPanel;
         private Slider onlineSensSlider;
         private Text onlineSensValueText;
@@ -205,7 +206,21 @@ namespace TagGame
             }
         }
 
-        public void ShowHUD() { SetPanels(false, false, true, false, false, false); }
+        private HudOverlayUI EnsureHudOverlayUI()
+        {
+            if (hudOverlayUI == null)
+            {
+                hudOverlayUI = GetComponent<HudOverlayUI>();
+                if (hudOverlayUI == null) hudOverlayUI = gameObject.AddComponent<HudOverlayUI>();
+            }
+            return hudOverlayUI;
+        }
+
+        public void ShowHUD()
+        {
+            SetPanels(false, false, true, false, false, false);
+            EnsureHudOverlayUI().ShowHUD();
+        }
 
         public void ShowPauseMenu(bool show)
         {
@@ -213,6 +228,7 @@ namespace TagGame
             if (isOnline)
             {
                 if (pausePanel != null) pausePanel.SetActive(false);
+                if (hudOverlayUI != null) hudOverlayUI.ShowOfflinePause(false);
                 if (show && onlineOverlayPanel == null) BuildOnlineOverlayMenu();
                 if (onlineOverlayPanel != null) onlineOverlayPanel.SetActive(show);
                 if (show && onlineSensSlider != null && GameManager.Instance != null && GameManager.Instance.PlayerFps != null)
@@ -225,53 +241,21 @@ namespace TagGame
             }
 
             if (onlineOverlayPanel != null) onlineOverlayPanel.SetActive(false);
-            if (pausePanel != null) pausePanel.SetActive(show);
-            if (show && sensitivitySlider != null && GameManager.Instance != null && GameManager.Instance.PlayerFps != null)
-            {
-                float sens = GameManager.Instance.PlayerFps.MouseSensitivity;
-                sensitivitySlider.SetValueWithoutNotify(sens);
-                if (sensitivityValueText != null) sensitivityValueText.text = $"Mouse Sensitivity: {sens:F2}";
-            }
+            if (pausePanel != null) pausePanel.SetActive(false);
+            EnsureHudOverlayUI().ShowOfflinePause(show);
         }
 
         public void ShowRoundOver(RoundResult result)
         {
             SetPanels(false, false, false, false, true, false);
-            if (roundSummaryText == null) return;
-            string outcome = result.wasCaught ? $"Caught at {FormatTime(result.durationSeconds)}!" : "Runner survived the full 2:00!";
-            string nextRole = result.playerRole == PlayerRole.Runner ? "CHASER" : "RUNNER";
-            roundSummaryText.text =
-                $"ROUND 1 COMPLETE\n\nYour Role: {result.playerRole.ToString().ToUpper()}\nOutcome: {outcome}\n" +
-                $"Coins Collected: {result.coinsCollected} (+{result.coinsCollected * 100} pts)\n\n" +
-                $"Your Points: {result.playerPointsEarned}   |   Opponent Points: {result.botPointsEarned}\n\nNext Round: You will play as {nextRole}!";
+            EnsureHudOverlayUI().ShowRoundOver(result);
         }
 
         public void ShowGameOver(IReadOnlyList<RoundResult> results, int playerTotal, int botTotal)
         {
             SetPanels(false, false, false, false, false, true);
-            if (winnerTitleText != null)
-            {
-                if (playerTotal > botTotal)
-                {
-                    winnerTitleText.text = "YOU WIN!";
-                    winnerTitleText.color = new Color(0.25f, 0.95f, 0.45f);
-                    if (PokiBridge.Instance != null) PokiBridge.Instance.HappyTime();
-                }
-                else if (botTotal > playerTotal) { winnerTitleText.text = "OPPONENT WINS!"; winnerTitleText.color = new Color(1f, 0.35f, 0.35f); }
-                else { winnerTitleText.text = "IT'S A DRAW!"; winnerTitleText.color = new Color(1f, 0.85f, 0.25f); }
-            }
-
-            if (gameOverBreakdownText == null) return;
-            string details = "";
-            for (int i = 0; i < results.Count; i++)
-            {
-                RoundResult r = results[i];
-                string catchInfo = r.wasCaught ? $"Caught in {r.durationSeconds:F1}s" : "Survived 2:00";
-                details += $"Round {r.roundNumber} (You: {r.playerRole}) — {catchInfo} | Coins: {r.coinsCollected}\n" +
-                           $"   You: +{r.playerPointsEarned} pts   |   Bot: +{r.botPointsEarned} pts\n\n";
-            }
-            details += $"FINAL SCORE — YOU: {playerTotal}  |  OPPONENT: {botTotal}";
-            gameOverBreakdownText.text = details;
+            if (playerTotal > botTotal && PokiBridge.Instance != null) PokiBridge.Instance.HappyTime();
+            EnsureHudOverlayUI().ShowGameOver(results, playerTotal, botTotal);
         }
 
         public void ShowForfeitWin(IReadOnlyList<RoundResult> results, int playerTotal, int botTotal)
@@ -451,12 +435,14 @@ namespace TagGame
             }
             if (home && roleRevealUI != null) roleRevealUI.HideImmediate();
             if (readyPanel != null) readyPanel.SetActive(ready);
-            if (hudPanel != null) hudPanel.SetActive(hud);
-            if (pausePanel != null) pausePanel.SetActive(pause);
+            // Hide legacy HUD/Pause/RoundOver/GameOver panels; HudOverlayUI renders the redesigned Stage 4 versions
+            if (hudPanel != null) hudPanel.SetActive(false);
+            if (pausePanel != null) pausePanel.SetActive(false);
+            if (roundOverPanel != null) roundOverPanel.SetActive(false);
+            if (gameOverPanel != null) gameOverPanel.SetActive(false);
+            if (!hud && !roundOver && !gameOver && hudOverlayUI != null) hudOverlayUI.HideAll();
             if (onlineOverlayPanel != null) onlineOverlayPanel.SetActive(false);
             if (forfeitPanel != null) forfeitPanel.SetActive(false);
-            if (roundOverPanel != null) roundOverPanel.SetActive(roundOver);
-            if (gameOverPanel != null) gameOverPanel.SetActive(gameOver);
         }
 
         private void RefreshDifficultyUI()
