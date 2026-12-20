@@ -1,0 +1,8 @@
+# Exclude third-party Asset Store packages & manuals from GitHub language detection
+# so Tag Arena is accurately detected as C# instead of HTML/ShaderLab
+Assets/UMotionEditor/** linguist-vendored
+Assets/UMotionExamples/** linguist-vendored
+Assets/Kevin?Iglesias/** linguist-vendored
+Assets/TextMesh?Pro/** linguist-vendored
+Assets/TutorialInfo/** linguist-vendored
+*.html linguist-documentation
