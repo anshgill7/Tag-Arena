@@ -1,5 +1,10 @@
 # Tag Arena
 
+![Unity 6](https://img.shields.io/badge/Unity-6000.6.10f1_(URP)-000000?style=flat-square&logo=unity&logoColor=white)
+![C#](https://img.shields.io/badge/Language-C%23-239120?style=flat-square&logo=csharp&logoColor=white)
+![Netcode](https://img.shields.io/badge/Multiplayer-Unity_Netcode_%2B_Relay-1B365D?style=flat-square)
+![Custom AI](https://img.shields.io/badge/Bot_AI-Zero--GC_3D_A*-0E6E87?style=flat-square)
+
 **3D First-Person Arena Tag Game with Custom Zero-GC 3D A\* Bot AI and Online Multiplayer (Unity 6 · URP · C#)**
 
 Tag Arena is a fast-paced 3D arcade tag game built in **Unity 6 (`6000.6.10f1`, URP)** and **C#** across **32 modular scripts**. Players can compete solo against custom A\* pathfinding bots or host online multiplayer lobbies using **Unity Netcode for GameObjects** and **Unity Relay** across four themed 3D arenas and multiple game modes (**Classic 1v1**, **Freeze Tag**).
