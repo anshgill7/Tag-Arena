@@ -9,6 +9,12 @@
 /[Mm]emoryCaptures/
 /[Rr]ecordings/
 /Assets/_Recovery/
+/Data/
+/.plastic/
+ignore.conf
+*.exe
+*.apk
+*.aab
 
 # IDE & project files
 *.csproj

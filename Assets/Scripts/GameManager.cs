@@ -575,7 +575,7 @@ namespace TagGame
             Keyboard kb = Keyboard.current;
             bool pausePressed = (kb != null && kb.escapeKey.wasPressedThisFrame) || KeyBindings.WasPressedThisFrame(GameAction.Pause);
 #if UNITY_EDITOR || UNITY_WEBGL
-            if (!pausePressed && state == GameState.Playing && playingGraceTimer <= 0f && Cursor.lockState != CursorLockMode.Locked)
+            if (!pausePressed && state == GameState.Playing && !onlineMenuOpen && playingGraceTimer <= 0f && Cursor.lockState != CursorLockMode.Locked)
                 pausePressed = true;
 #endif
             if (pausePressed && (state == GameState.Playing || state == GameState.Paused))

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using TagGame.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -1703,16 +1704,35 @@ namespace TagGame
             NetworkMatchManager.Instance.JoinLobby(code);
         }
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [DllImport("__Internal")]
+        private static extern void CopyTextToClipboard(string text);
+#endif
+
+        private static void CopyToSystemClipboard(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            GUIUtility.systemCopyBuffer = text;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            CopyTextToClipboard(text);
+#endif
+        }
+
         private void OnClickCopyRoomCode()
         {
             PlayClickSfx();
             string code = NetworkMatchManager.Instance != null ? NetworkMatchManager.Instance.CurrentJoinCode : "";
             if (string.IsNullOrEmpty(code) && NetworkPlayerSync.HostInstance != null)
                 code = NetworkPlayerSync.HostInstance.SyncedJoinCode;
+            if (string.IsNullOrEmpty(code) && lobbyCodeText != null)
+            {
+                string raw = lobbyCodeText.text.Replace(" ", "").Replace("-", "").Trim();
+                if (!string.IsNullOrEmpty(raw)) code = raw;
+            }
 
             if (!string.IsNullOrEmpty(code))
             {
-                GUIUtility.systemCopyBuffer = code;
+                CopyToSystemClipboard(code);
                 if (copyCodeBtnText != null) copyCodeBtnText.text = "COPIED!";
                 if (globalToast != null) globalToast.Show($"Room code {code} copied!", UIIconId.Copy, UITheme.Current.success);
                 copyFeedbackTimer = 2.0f;
